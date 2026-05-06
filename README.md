@@ -44,23 +44,16 @@ El proyecto sienta las bases para el crecimiento futuro de la cervecería, permi
 | Capa | Tecnología |
 |------|-----------|
 | Backend | Spring Boot, APIs REST |
-| Frontend | (Especificar tecnología usada) |
+| Frontend | HTML, js y css |
 | Base de Datos | SQL (Base de datos relacional) |
 
 ## 📦 Requisitos
 
 - Java (para backend)
-- (Especificar requisitos del frontend)
+- HTML, js y css para (frontend)
 - Base de datos relacional
 
 ## 🚀 Instalación y Uso
 
 *Instrucciones de instalación y configuración (a ser completadas)*
 
-## 📝 Licencia
-
-*Especificar licencia del proyecto*
-
----
-
-**Última actualización**: 2026-05-06
