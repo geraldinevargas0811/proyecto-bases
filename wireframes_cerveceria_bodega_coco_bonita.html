@@ -1,0 +1,713 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans);background:var(--color-background-tertiary)}
+.page-nav{display:flex;gap:6px;flex-wrap:wrap;padding:16px 0 20px;border-bottom:0.5px solid var(--color-border-tertiary);margin-bottom:20px}
+.nav-btn{padding:5px 12px;border:0.5px solid var(--color-border-secondary);border-radius:20px;font-size:12px;cursor:pointer;background:var(--color-background-primary);color:var(--color-text-secondary);transition:all .15s}
+.nav-btn.active{background:#1F3864;color:#fff;border-color:#1F3864}
+.screen{display:none;background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:12px;overflow:hidden;min-height:540px}
+.screen.active{display:block}
+.screen-label{font-size:11px;color:var(--color-text-tertiary);margin-bottom:8px;letter-spacing:.04em}
+
+/* ---- SHARED LAYOUT ---- */
+.app-shell{display:grid;grid-template-rows:44px 1fr;min-height:540px}
+.topbar{background:#1F3864;display:flex;align-items:center;padding:0 16px;gap:12px;justify-content:space-between}
+.topbar-left{display:flex;align-items:center;gap:10px}
+.topbar-logo{width:22px;height:22px;background:#fff;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:500;color:#1F3864}
+.topbar-title{color:#fff;font-size:13px;font-weight:500}
+.topbar-right{display:flex;align-items:center;gap:10px}
+.topbar-user{display:flex;align-items:center;gap:6px;color:rgba(255,255,255,.8);font-size:12px}
+.topbar-avatar{width:24px;height:24px;border-radius:50%;background:#2C5F8A;display:flex;align-items:center;justify-content:center;color:#fff;font-size:9px;font-weight:500}
+.topbar-badge{background:#D5E8F0;color:#1F3864;font-size:10px;padding:2px 7px;border-radius:10px;font-weight:500}
+.topbar-logout{color:rgba(255,255,255,.6);font-size:11px;padding:3px 8px;border:0.5px solid rgba(255,255,255,.25);border-radius:4px;cursor:pointer}
+
+.app-body{display:grid;grid-template-columns:160px 1fr}
+.sidebar{background:#162d52;padding:12px 0;display:flex;flex-direction:column;gap:2px}
+.s-item{padding:7px 14px;font-size:12px;color:rgba(255,255,255,.6);cursor:pointer;display:flex;align-items:center;gap:8px;border-left:2px solid transparent;transition:all .1s}
+.s-item.active{color:#fff;background:rgba(255,255,255,.08);border-left-color:#D5E8F0}
+.s-item.active .s-icon{background:#2C5F8A}
+.s-icon{width:18px;height:18px;border-radius:4px;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:9px;flex-shrink:0}
+.s-sep{margin:8px 14px;border-top:0.5px solid rgba(255,255,255,.1)}
+.s-group{padding:4px 14px 2px;font-size:10px;color:rgba(255,255,255,.35);letter-spacing:.05em}
+
+.content{padding:16px;overflow:auto;background:var(--color-background-secondary)}
+.page-title{font-size:16px;font-weight:500;color:var(--color-text-primary);margin-bottom:4px}
+.page-sub{font-size:12px;color:var(--color-text-secondary);margin-bottom:16px}
+
+/* cards */
+.card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:8px;padding:12px}
+.card-title{font-size:11px;color:var(--color-text-secondary);margin-bottom:4px}
+.card-value{font-size:22px;font-weight:500;color:var(--color-text-primary)}
+.card-sub{font-size:11px;color:var(--color-text-secondary);margin-top:2px}
+.card-dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:4px}
+
+/* metric grid */
+.metric-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.metric-grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.metric-grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px}
+
+/* table */
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{background:#1F3864;color:#fff;padding:6px 10px;text-align:left;font-weight:500}
+.tbl td{padding:6px 10px;border-bottom:0.5px solid var(--color-border-tertiary);color:var(--color-text-primary)}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tr:nth-child(even) td{background:var(--color-background-secondary)}
+.tbl-wrap{border:0.5px solid var(--color-border-tertiary);border-radius:8px;overflow:hidden;margin-top:8px}
+
+/* badges */
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:500}
+.badge-green{background:#EAF3DE;color:#3B6D11}
+.badge-red{background:#FCEBEB;color:#A32D2D}
+.badge-amber{background:#FAEEDA;color:#854F0B}
+.badge-blue{background:#E6F1FB;color:#185FA5}
+.badge-gray{background:var(--color-background-secondary);color:var(--color-text-secondary)}
+
+/* form elements */
+.form-row{display:grid;gap:8px;margin-bottom:10px}
+.form-row-2{grid-template-columns:1fr 1fr}
+.form-row-3{grid-template-columns:1fr 1fr 1fr}
+.form-label{font-size:11px;color:var(--color-text-secondary);margin-bottom:3px;display:block}
+.form-input{width:100%;padding:6px 10px;border:0.5px solid var(--color-border-secondary);border-radius:6px;font-size:12px;background:var(--color-background-primary);color:var(--color-text-primary)}
+.form-select{width:100%;padding:6px 10px;border:0.5px solid var(--color-border-secondary);border-radius:6px;font-size:12px;background:var(--color-background-primary);color:var(--color-text-primary)}
+.btn-primary{padding:7px 16px;background:#1F3864;color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:500;cursor:pointer}
+.btn-secondary{padding:7px 16px;background:var(--color-background-primary);color:var(--color-text-secondary);border:0.5px solid var(--color-border-secondary);border-radius:6px;font-size:12px;cursor:pointer}
+.btn-danger{padding:7px 16px;background:#FCEBEB;color:#A32D2D;border:0.5px solid #F7C1C1;border-radius:6px;font-size:12px;cursor:pointer}
+.btn-sm{padding:4px 10px;font-size:11px}
+.btn-row{display:flex;gap:8px;margin-top:12px}
+
+/* search bar */
+.search-row{display:flex;gap:8px;margin-bottom:12px;align-items:center}
+.search-input{flex:1;padding:6px 10px;border:0.5px solid var(--color-border-secondary);border-radius:6px;font-size:12px;background:var(--color-background-primary);color:var(--color-text-primary)}
+
+/* alert */
+.alert{padding:8px 12px;border-radius:6px;font-size:12px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.alert-warning{background:#FAEEDA;color:#854F0B;border-left:3px solid #EF9F27}
+.alert-success{background:#EAF3DE;color:#3B6D11;border-left:3px solid #639922}
+.alert-danger{background:#FCEBEB;color:#A32D2D;border-left:3px solid #E24B4A}
+.alert-icon{width:14px;height:14px;border-radius:50%;background:currentColor;opacity:.3;flex-shrink:0}
+
+/* chart bars */
+.bar-chart{display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:8px}
+.bar{flex:1;border-radius:4px 4px 0 0;background:#2C5F8A;min-height:4px}
+.bar-label{font-size:9px;color:var(--color-text-tertiary);text-align:center;margin-top:3px}
+.bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center}
+
+/* progress */
+.progress-bar{height:5px;border-radius:3px;background:var(--color-background-secondary);overflow:hidden;margin-top:4px}
+.progress-fill{height:100%;border-radius:3px}
+
+/* stock indicator */
+.stock-ok{color:#3B6D11}
+.stock-low{color:#A32D2D;font-weight:500}
+
+/* two-col layout */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px}
+
+/* product row for ventas */
+.product-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:0.5px solid var(--color-border-tertiary)}
+.product-name{flex:1;font-size:12px;color:var(--color-text-primary)}
+.product-qty{width:60px}
+.product-price{font-size:12px;color:var(--color-text-secondary);width:70px;text-align:right}
+
+/* total box */
+.total-box{background:#1F3864;color:#fff;border-radius:8px;padding:12px;text-align:center;margin-top:12px}
+.total-label{font-size:11px;opacity:.7}
+.total-value{font-size:24px;font-weight:500;margin-top:2px}
+
+/* user card */
+.user-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:0.5px solid var(--color-border-tertiary)}
+.user-avatar{width:30px;height:30px;border-radius:50%;background:#D5E8F0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;color:#1F3864;flex-shrink:0}
+
+/* login specific */
+.login-container{min-height:540px;background:var(--color-background-secondary);display:flex;align-items:center;justify-content:center}
+.login-card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:12px;padding:32px 28px;width:320px}
+.login-logo{width:48px;height:48px;background:#1F3864;border-radius:10px;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:16px;color:#fff;font-weight:700}
+.login-title{font-size:16px;font-weight:500;text-align:center;color:var(--color-text-primary);margin-bottom:4px}
+.login-sub{font-size:12px;color:var(--color-text-secondary);text-align:center;margin-bottom:20px}
+.login-divider{border:none;border-top:0.5px solid var(--color-border-tertiary);margin:12px 0}
+.login-link{font-size:11px;color:#2C5F8A;text-align:center;display:block;margin-top:10px}
+
+/* report chart */
+.report-bar{display:flex;gap:10px;margin-bottom:6px;align-items:center}
+.report-bar-label{font-size:11px;color:var(--color-text-secondary);width:80px;text-align:right}
+.report-bar-track{flex:1;height:14px;background:var(--color-background-secondary);border-radius:3px;overflow:hidden}
+.report-bar-fill{height:100%;border-radius:3px;background:#2C5F8A}
+.report-bar-val{font-size:11px;color:var(--color-text-secondary);width:50px}
+</style>
+
+<div style="padding:0 4px">
+<div class="screen-label">WIREFRAMES — SISTEMA DE GESTIÓN CERVECERÍA BODEGA COCO BONITA</div>
+<div class="page-nav">
+  <button class="nav-btn active" onclick="show(0)">1. Login</button>
+  <button class="nav-btn" onclick="show(1)">2. Dashboard</button>
+  <button class="nav-btn" onclick="show(2)">3. Ventas rápidas</button>
+  <button class="nav-btn" onclick="show(3)">4. Inventario</button>
+  <button class="nav-btn" onclick="show(4)">5. Clientes / créditos</button>
+  <button class="nav-btn" onclick="show(5)">6. Gastos</button>
+  <button class="nav-btn" onclick="show(6)">7. Reportes</button>
+  <button class="nav-btn" onclick="show(7)">8. Usuarios</button>
+</div>
+
+<!-- ====== 1. LOGIN ====== -->
+<div class="screen active">
+  <div class="login-container">
+    <div class="login-card">
+      <div class="login-logo">BC</div>
+      <p class="login-title">Bodega Coco Bonita</p>
+      <p class="login-sub">Sistema de gestión — ingresa a tu cuenta</p>
+      <div style="margin-bottom:10px">
+        <label class="form-label">Correo electrónico</label>
+        <input class="form-input" type="text" placeholder="admin@bodegacocobonita.com" style="width:100%"/>
+      </div>
+      <div style="margin-bottom:14px">
+        <label class="form-label">Contraseña</label>
+        <div style="position:relative">
+          <input class="form-input" type="password" placeholder="••••••••" style="width:100%;padding-right:36px"/>
+          <span style="position:absolute;right:10px;top:7px;font-size:11px;color:var(--color-text-tertiary);cursor:pointer">Mostrar</span>
+        </div>
+      </div>
+      <button class="btn-primary" style="width:100%;padding:9px">Iniciar sesión</button>
+      <hr class="login-divider"/>
+      <a class="login-link">¿Olvidaste tu contraseña? Recupérala aquí</a>
+      <p style="font-size:10px;color:var(--color-text-tertiary);text-align:center;margin-top:16px">v1.0 — Bases de Datos Avanzadas 2026</p>
+    </div>
+  </div>
+</div>
+
+<!-- ====== 2. DASHBOARD ====== -->
+<div class="screen">
+  <div class="app-shell">
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="topbar-logo">BC</div>
+        <span class="topbar-title">Bodega Coco Bonita</span>
+      </div>
+      <div class="topbar-right">
+        <span style="font-size:11px;color:rgba(255,255,255,.5)">Sucursal Principal</span>
+        <div class="topbar-user"><div class="topbar-avatar">CA</div><span>Carlos A.</span><span class="topbar-badge">ADMIN</span></div>
+        <span class="topbar-logout">Salir</span>
+      </div>
+    </div>
+    <div class="app-body">
+      <div class="sidebar">
+        <div class="s-item active"><div class="s-icon">▦</div>Dashboard</div>
+        <div class="s-item"><div class="s-icon">🛒</div>Ventas</div>
+        <div class="s-item"><div class="s-icon">▤</div>Inventario</div>
+        <div class="s-item"><div class="s-icon">👥</div>Clientes</div>
+        <div class="s-item"><div class="s-icon">💰</div>Gastos</div>
+        <div class="s-item"><div class="s-icon">📈</div>Reportes</div>
+        <div class="s-sep"></div>
+        <div class="s-group">ADMIN</div>
+        <div class="s-item"><div class="s-icon">⚙</div>Usuarios</div>
+        <div class="s-item"><div class="s-icon">🏪</div>Sucursales</div>
+      </div>
+      <div class="content">
+        <p class="page-title">Dashboard</p>
+        <p class="page-sub">Resumen del negocio — hoy, domingo 26 de abril de 2026</p>
+
+        <div class="alert alert-warning"><div class="alert-icon"></div><span>3 productos con stock bajo. Revisar inventario.</span></div>
+
+        <div class="metric-grid">
+          <div class="card"><p class="card-title">Ventas hoy</p><p class="card-value">$487.000</p><p class="card-sub"><span class="card-dot" style="background:#639922"></span>12 transacciones</p></div>
+          <div class="card"><p class="card-title">Ingresos del mes</p><p class="card-value">$6.240.000</p><p class="card-sub"><span class="card-dot" style="background:#2C5F8A"></span>+8% vs mes anterior</p></div>
+          <div class="card"><p class="card-title">Gastos del mes</p><p class="card-value">$1.850.000</p><p class="card-sub"><span class="card-dot" style="background:#EF9F27"></span>Arriendo, servicios</p></div>
+          <div class="card"><p class="card-title">Balance neto</p><p class="card-value">$4.390.000</p><p class="card-sub"><span class="card-dot" style="background:#639922"></span>Ganancia estimada</p></div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <p class="card-title" style="margin-bottom:8px">Ventas últimos 7 días</p>
+            <div class="bar-chart">
+              <div class="bar-wrap"><div class="bar" style="height:40%"></div><div class="bar-label">L</div></div>
+              <div class="bar-wrap"><div class="bar" style="height:65%"></div><div class="bar-label">M</div></div>
+              <div class="bar-wrap"><div class="bar" style="height:50%"></div><div class="bar-label">X</div></div>
+              <div class="bar-wrap"><div class="bar" style="height:80%"></div><div class="bar-label">J</div></div>
+              <div class="bar-wrap"><div class="bar" style="height:100%"></div><div class="bar-label">V</div></div>
+              <div class="bar-wrap"><div class="bar" style="height:90%"></div><div class="bar-label">S</div></div>
+              <div class="bar-wrap"><div class="bar" style="height:55%"></div><div class="bar-label">D</div></div>
+            </div>
+          </div>
+          <div class="card">
+            <p class="card-title" style="margin-bottom:8px">Productos más vendidos</p>
+            <div style="font-size:12px">
+              <div class="report-bar" style="margin-bottom:8px"><span class="report-bar-label">Club Colombia</span><div class="report-bar-track"><div class="report-bar-fill" style="width:90%"></div></div><span class="report-bar-val">214 und.</span></div>
+              <div class="report-bar" style="margin-bottom:8px"><span class="report-bar-label">Águila</span><div class="report-bar-track"><div class="report-bar-fill" style="width:70%"></div></div><span class="report-bar-val">178 und.</span></div>
+              <div class="report-bar" style="margin-bottom:8px"><span class="report-bar-label">Costeña</span><div class="report-bar-track"><div class="report-bar-fill" style="width:50%"></div></div><span class="report-bar-val">120 und.</span></div>
+              <div class="report-bar"><span class="report-bar-label">Poker</span><div class="report-bar-track"><div class="report-bar-fill" style="width:35%"></div></div><span class="report-bar-val">84 und.</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <p class="card-title" style="margin-bottom:8px">Créditos pendientes</p>
+            <div style="font-size:12px;color:var(--color-text-secondary);margin-bottom:6px">3 clientes con saldo por cobrar</div>
+            <p style="font-size:20px;font-weight:500;color:#A32D2D">$320.000</p>
+            <button class="btn-secondary btn-sm" style="margin-top:8px">Ver estado de cuentas</button>
+          </div>
+          <div class="card">
+            <p class="card-title" style="margin-bottom:8px">Accesos rápidos</p>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <button class="btn-primary btn-sm" style="width:100%;text-align:left">+ Registrar venta</button>
+              <button class="btn-secondary btn-sm" style="width:100%;text-align:left">+ Entrada de inventario</button>
+              <button class="btn-secondary btn-sm" style="width:100%;text-align:left">+ Registrar gasto</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== 3. VENTAS RÁPIDAS ====== -->
+<div class="screen">
+  <div class="app-shell">
+    <div class="topbar">
+      <div class="topbar-left"><div class="topbar-logo">BC</div><span class="topbar-title">Bodega Coco Bonita</span></div>
+      <div class="topbar-right"><div class="topbar-user"><div class="topbar-avatar">GV</div><span>Gabriela V.</span><span class="topbar-badge">EMPLEADO</span></div><span class="topbar-logout">Salir</span></div>
+    </div>
+    <div class="app-body">
+      <div class="sidebar">
+        <div class="s-item"><div class="s-icon">▦</div>Dashboard</div>
+        <div class="s-item active"><div class="s-icon">🛒</div>Ventas</div>
+      </div>
+      <div class="content">
+        <p class="page-title">Registrar venta</p>
+        <p class="page-sub">Selecciona productos, cantidad y método de pago</p>
+
+        <div class="two-col">
+          <div class="card">
+            <p style="font-size:12px;font-weight:500;margin-bottom:10px">Productos en la venta</p>
+            <div style="display:flex;gap:6px;margin-bottom:10px">
+              <input class="search-input" placeholder="Buscar producto..." style="flex:1"/>
+              <button class="btn-secondary btn-sm">+ Agregar</button>
+            </div>
+            <div class="product-row">
+              <span class="product-name">Club Colombia 330ml</span>
+              <input class="form-input product-qty" type="number" value="6" min="1"/>
+              <span class="product-price">$18.000</span>
+            </div>
+            <div class="product-row">
+              <span class="product-name">Águila 250ml</span>
+              <input class="form-input product-qty" type="number" value="12" min="1"/>
+              <span class="product-price">$30.000</span>
+            </div>
+            <div class="product-row">
+              <span class="product-name">Poker lata 355ml</span>
+              <input class="form-input product-qty" type="number" value="4" min="1"/>
+              <span class="product-price">$13.200</span>
+            </div>
+            <div style="text-align:right;margin-top:6px;font-size:11px;color:var(--color-text-tertiary)">Subtotal: $61.200</div>
+            <div class="total-box">
+              <div class="total-label">Total de la venta</div>
+              <div class="total-value">$61.200</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <p style="font-size:12px;font-weight:500;margin-bottom:10px">Datos de la transacción</p>
+            <label class="form-label">Método de pago</label>
+            <select class="form-select" style="margin-bottom:10px">
+              <option>Efectivo</option>
+              <option>Tarjeta débito/crédito</option>
+              <option>Transferencia</option>
+              <option>Crédito (fiado)</option>
+            </select>
+            <label class="form-label">Cliente (opcional — requerido si es fiado)</label>
+            <input class="form-input" placeholder="Buscar cliente por nombre o cédula..." style="margin-bottom:10px;width:100%"/>
+            <label class="form-label">Sucursal</label>
+            <select class="form-select" style="margin-bottom:10px">
+              <option>Sucursal Principal</option>
+              <option>Sucursal Norte</option>
+            </select>
+            <label class="form-label">Observaciones (opcional)</label>
+            <input class="form-input" placeholder="Nota sobre la venta..." style="width:100%;margin-bottom:10px"/>
+            <div class="alert alert-success" style="margin-top:4px"><div class="alert-icon"></div>Stock suficiente para todos los productos.</div>
+            <div class="btn-row" style="margin-top:8px">
+              <button class="btn-secondary" style="flex:1">Cancelar</button>
+              <button class="btn-primary" style="flex:1">Confirmar venta</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== 4. INVENTARIO ====== -->
+<div class="screen">
+  <div class="app-shell">
+    <div class="topbar">
+      <div class="topbar-left"><div class="topbar-logo">BC</div><span class="topbar-title">Bodega Coco Bonita</span></div>
+      <div class="topbar-right"><div class="topbar-user"><div class="topbar-avatar">CA</div><span>Carlos A.</span><span class="topbar-badge">ADMIN</span></div><span class="topbar-logout">Salir</span></div>
+    </div>
+    <div class="app-body">
+      <div class="sidebar">
+        <div class="s-item"><div class="s-icon">▦</div>Dashboard</div>
+        <div class="s-item"><div class="s-icon">🛒</div>Ventas</div>
+        <div class="s-item active"><div class="s-icon">▤</div>Inventario</div>
+        <div class="s-item"><div class="s-icon">👥</div>Clientes</div>
+        <div class="s-item"><div class="s-icon">💰</div>Gastos</div>
+        <div class="s-item"><div class="s-icon">📈</div>Reportes</div>
+        <div class="s-sep"></div>
+        <div class="s-item"><div class="s-icon">⚙</div>Usuarios</div>
+      </div>
+      <div class="content">
+        <p class="page-title">Inventario</p>
+        <p class="page-sub">Consulta y gestión de productos por sucursal</p>
+
+        <div class="alert alert-warning"><div class="alert-icon"></div>3 productos con stock por debajo del mínimo establecido.</div>
+
+        <div class="metric-grid-3" style="margin-bottom:12px">
+          <div class="card"><p class="card-title">Total productos</p><p class="card-value">48</p></div>
+          <div class="card"><p class="card-title">Stock bajo</p><p class="card-value" style="color:#A32D2D">3</p></div>
+          <div class="card"><p class="card-title">Última entrada</p><p class="card-value" style="font-size:14px">24/04/2026</p></div>
+        </div>
+
+        <div class="search-row">
+          <input class="search-input" placeholder="Buscar producto por nombre o código..."/>
+          <select class="form-select" style="width:150px">
+            <option>Todas las sucursales</option>
+            <option>Sucursal Principal</option>
+          </select>
+          <button class="btn-primary btn-sm">+ Nuevo producto</button>
+          <button class="btn-secondary btn-sm">+ Entrada inventario</button>
+        </div>
+
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>Código</th><th>Producto</th><th>Proveedor</th><th>P. compra</th><th>P. venta</th><th>Stock</th><th>Sucursal</th><th>Acciones</th></tr></thead>
+            <tbody>
+              <tr><td>PRD-001</td><td>Club Colombia 330ml</td><td>Bavaria</td><td>$2.100</td><td>$3.000</td><td class="stock-ok">120 und</td><td>Principal</td><td><button class="btn-secondary btn-sm">Editar</button></td></tr>
+              <tr><td>PRD-002</td><td>Águila 250ml</td><td>Bavaria</td><td>$1.800</td><td>$2.500</td><td class="stock-low">4 und ⚠</td><td>Principal</td><td><button class="btn-secondary btn-sm">Editar</button></td></tr>
+              <tr><td>PRD-003</td><td>Costeña 330ml</td><td>SABMiller</td><td>$1.600</td><td>$2.300</td><td class="stock-ok">87 und</td><td>Norte</td><td><button class="btn-secondary btn-sm">Editar</button></td></tr>
+              <tr><td>PRD-004</td><td>Poker lata 355ml</td><td>Bavaria</td><td>$2.300</td><td>$3.300</td><td class="stock-low">2 und ⚠</td><td>Principal</td><td><button class="btn-secondary btn-sm">Editar</button></td></tr>
+              <tr><td>PRD-005</td><td>Heineken 330ml</td><td>Heineken</td><td>$4.000</td><td>$6.000</td><td class="stock-ok">35 und</td><td>Norte</td><td><button class="btn-secondary btn-sm">Editar</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="font-size:11px;color:var(--color-text-tertiary);margin-top:8px">Mostrando 5 de 48 productos — <span style="color:#2C5F8A">Ver todos</span></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== 5. CLIENTES / CRÉDITOS ====== -->
+<div class="screen">
+  <div class="app-shell">
+    <div class="topbar">
+      <div class="topbar-left"><div class="topbar-logo">BC</div><span class="topbar-title">Bodega Coco Bonita</span></div>
+      <div class="topbar-right"><div class="topbar-user"><div class="topbar-avatar">CA</div><span>Carlos A.</span><span class="topbar-badge">ADMIN</span></div><span class="topbar-logout">Salir</span></div>
+    </div>
+    <div class="app-body">
+      <div class="sidebar">
+        <div class="s-item"><div class="s-icon">▦</div>Dashboard</div>
+        <div class="s-item"><div class="s-icon">🛒</div>Ventas</div>
+        <div class="s-item"><div class="s-icon">▤</div>Inventario</div>
+        <div class="s-item active"><div class="s-icon">👥</div>Clientes</div>
+        <div class="s-item"><div class="s-icon">💰</div>Gastos</div>
+        <div class="s-item"><div class="s-icon">📈</div>Reportes</div>
+        <div class="s-sep"></div>
+        <div class="s-item"><div class="s-icon">⚙</div>Usuarios</div>
+      </div>
+      <div class="content">
+        <p class="page-title">Clientes y créditos</p>
+        <p class="page-sub">Gestión de ventas a crédito (fiado) y estado de cuenta</p>
+
+        <div class="metric-grid-3">
+          <div class="card"><p class="card-title">Total clientes</p><p class="card-value">18</p></div>
+          <div class="card"><p class="card-title">Con saldo pendiente</p><p class="card-value" style="color:#A32D2D">5</p></div>
+          <div class="card"><p class="card-title">Deuda total</p><p class="card-value" style="color:#A32D2D">$320.000</p></div>
+        </div>
+
+        <div class="search-row">
+          <input class="search-input" placeholder="Buscar cliente por nombre o cédula..."/>
+          <button class="btn-primary btn-sm">+ Nuevo cliente</button>
+        </div>
+
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>Cliente</th><th>Teléfono</th><th>Saldo pendiente</th><th>Última compra</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <tbody>
+              <tr><td>Ramón Torres</td><td>310-555-0123</td><td style="color:#A32D2D;font-weight:500">$85.000</td><td>22/04/2026</td><td><span class="badge badge-amber">Deuda activa</span></td><td><button class="btn-secondary btn-sm">Ver cuenta</button></td></tr>
+              <tr><td>Lucía Herrera</td><td>320-555-0456</td><td style="color:#3B6D11">$0</td><td>15/04/2026</td><td><span class="badge badge-green">Al día</span></td><td><button class="btn-secondary btn-sm">Ver cuenta</button></td></tr>
+              <tr><td>Fernando Ríos</td><td>314-555-0789</td><td style="color:#A32D2D;font-weight:500">$135.000</td><td>20/04/2026</td><td><span class="badge badge-red">Vencido</span></td><td><button class="btn-secondary btn-sm">Ver cuenta</button></td></tr>
+              <tr><td>María López</td><td>300-555-0321</td><td style="color:#3B6D11">$0</td><td>10/04/2026</td><td><span class="badge badge-green">Al día</span></td><td><button class="btn-secondary btn-sm">Ver cuenta</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <p style="font-size:12px;font-weight:500;margin-bottom:10px">Estado de cuenta — Ramón Torres</p>
+          <div class="two-col" style="margin-bottom:8px">
+            <div><p style="font-size:11px;color:var(--color-text-secondary)">Saldo pendiente</p><p style="font-size:18px;font-weight:500;color:#A32D2D">$85.000</p></div>
+            <div><p style="font-size:11px;color:var(--color-text-secondary)">Última compra</p><p style="font-size:14px;font-weight:500">22/04/2026</p></div>
+          </div>
+          <div class="tbl-wrap">
+            <table class="tbl">
+              <thead><tr><th>Fecha</th><th>Tipo</th><th>Monto</th><th>Saldo resultante</th></tr></thead>
+              <tbody>
+                <tr><td>20/04</td><td><span class="badge badge-amber">Compra</span></td><td>$120.000</td><td>$120.000</td></tr>
+                <tr><td>21/04</td><td><span class="badge badge-green">Abono</span></td><td>$35.000</td><td>$85.000</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="btn-row">
+            <button class="btn-secondary btn-sm">Cerrar</button>
+            <button class="btn-primary btn-sm">+ Registrar abono</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== 6. GASTOS ====== -->
+<div class="screen">
+  <div class="app-shell">
+    <div class="topbar">
+      <div class="topbar-left"><div class="topbar-logo">BC</div><span class="topbar-title">Bodega Coco Bonita</span></div>
+      <div class="topbar-right"><div class="topbar-user"><div class="topbar-avatar">CA</div><span>Carlos A.</span><span class="topbar-badge">ADMIN</span></div><span class="topbar-logout">Salir</span></div>
+    </div>
+    <div class="app-body">
+      <div class="sidebar">
+        <div class="s-item"><div class="s-icon">▦</div>Dashboard</div>
+        <div class="s-item"><div class="s-icon">🛒</div>Ventas</div>
+        <div class="s-item"><div class="s-icon">▤</div>Inventario</div>
+        <div class="s-item"><div class="s-icon">👥</div>Clientes</div>
+        <div class="s-item active"><div class="s-icon">💰</div>Gastos</div>
+        <div class="s-item"><div class="s-icon">📈</div>Reportes</div>
+        <div class="s-sep"></div>
+        <div class="s-item"><div class="s-icon">⚙</div>Usuarios</div>
+      </div>
+      <div class="content">
+        <p class="page-title">Gestión de gastos</p>
+        <p class="page-sub">Registro de egresos del negocio por categoría y sucursal</p>
+
+        <div class="metric-grid-3">
+          <div class="card"><p class="card-title">Gastos este mes</p><p class="card-value">$1.850.000</p></div>
+          <div class="card"><p class="card-title">Ingresos este mes</p><p class="card-value">$6.240.000</p></div>
+          <div class="card"><p class="card-title">Balance neto</p><p class="card-value" style="color:#3B6D11">$4.390.000</p></div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <p style="font-size:12px;font-weight:500;margin-bottom:10px">Registrar nuevo gasto</p>
+            <label class="form-label">Tipo de gasto</label>
+            <select class="form-select" style="margin-bottom:8px">
+              <option>Arriendo</option>
+              <option>Servicios públicos</option>
+              <option>Mantenimiento</option>
+              <option>Transporte</option>
+              <option>Otro</option>
+            </select>
+            <label class="form-label">Monto</label>
+            <input class="form-input" type="number" placeholder="$0" style="margin-bottom:8px;width:100%"/>
+            <label class="form-label">Fecha</label>
+            <input class="form-input" type="date" style="margin-bottom:8px;width:100%"/>
+            <label class="form-label">Sucursal</label>
+            <select class="form-select" style="margin-bottom:8px">
+              <option>Sucursal Principal</option>
+              <option>Sucursal Norte</option>
+            </select>
+            <label class="form-label">Descripción</label>
+            <input class="form-input" placeholder="Detalle del gasto..." style="margin-bottom:10px;width:100%"/>
+            <div class="btn-row">
+              <button class="btn-secondary" style="flex:1">Cancelar</button>
+              <button class="btn-primary" style="flex:1">Guardar gasto</button>
+            </div>
+          </div>
+          <div class="card">
+            <p style="font-size:12px;font-weight:500;margin-bottom:8px">Gastos del mes</p>
+            <div class="report-bar" style="margin-bottom:10px"><span class="report-bar-label">Arriendo</span><div class="report-bar-track"><div class="report-bar-fill" style="width:80%"></div></div><span class="report-bar-val">$1.200.000</span></div>
+            <div class="report-bar" style="margin-bottom:10px"><span class="report-bar-label">Servicios</span><div class="report-bar-track"><div class="report-bar-fill" style="width:30%"></div></div><span class="report-bar-val">$450.000</span></div>
+            <div class="report-bar" style="margin-bottom:10px"><span class="report-bar-label">Mantenimiento</span><div class="report-bar-track"><div class="report-bar-fill" style="width:15%"></div></div><span class="report-bar-val">$200.000</span></div>
+            <div class="tbl-wrap" style="margin-top:12px">
+              <table class="tbl">
+                <thead><tr><th>Fecha</th><th>Tipo</th><th>Monto</th><th>Sucursal</th></tr></thead>
+                <tbody>
+                  <tr><td>01/04</td><td>Arriendo</td><td>$1.200.000</td><td>Principal</td></tr>
+                  <tr><td>05/04</td><td>Servicios</td><td>$280.000</td><td>Principal</td></tr>
+                  <tr><td>10/04</td><td>Mantenimiento</td><td>$200.000</td><td>Norte</td></tr>
+                  <tr><td>15/04</td><td>Servicios</td><td>$170.000</td><td>Norte</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== 7. REPORTES ====== -->
+<div class="screen">
+  <div class="app-shell">
+    <div class="topbar">
+      <div class="topbar-left"><div class="topbar-logo">BC</div><span class="topbar-title">Bodega Coco Bonita</span></div>
+      <div class="topbar-right"><div class="topbar-user"><div class="topbar-avatar">CA</div><span>Carlos A.</span><span class="topbar-badge">ADMIN</span></div><span class="topbar-logout">Salir</span></div>
+    </div>
+    <div class="app-body">
+      <div class="sidebar">
+        <div class="s-item"><div class="s-icon">▦</div>Dashboard</div>
+        <div class="s-item"><div class="s-icon">🛒</div>Ventas</div>
+        <div class="s-item"><div class="s-icon">▤</div>Inventario</div>
+        <div class="s-item"><div class="s-icon">👥</div>Clientes</div>
+        <div class="s-item"><div class="s-icon">💰</div>Gastos</div>
+        <div class="s-item active"><div class="s-icon">📈</div>Reportes</div>
+        <div class="s-sep"></div>
+        <div class="s-item"><div class="s-icon">⚙</div>Usuarios</div>
+      </div>
+      <div class="content">
+        <p class="page-title">Reportes</p>
+        <p class="page-sub">Estadísticas y análisis del desempeño del negocio</p>
+
+        <div class="search-row" style="margin-bottom:14px">
+          <select class="form-select" style="width:130px"><option>Este mes</option><option>Esta semana</option><option>Hoy</option><option>Rango personalizado</option></select>
+          <select class="form-select" style="width:160px"><option>Todas las sucursales</option><option>Sucursal Principal</option><option>Sucursal Norte</option></select>
+          <button class="btn-primary btn-sm">Generar reporte</button>
+          <button class="btn-secondary btn-sm">Exportar CSV</button>
+        </div>
+
+        <div class="metric-grid">
+          <div class="card"><p class="card-title">Total ventas</p><p class="card-value">$6.240.000</p><p class="card-sub">234 transacciones</p></div>
+          <div class="card"><p class="card-title">Ganancia estimada</p><p class="card-value">$4.390.000</p><p class="card-sub">Ingresos - Gastos</p></div>
+          <div class="card"><p class="card-title">Ticket promedio</p><p class="card-value">$26.667</p><p class="card-sub">Por transacción</p></div>
+          <div class="card"><p class="card-title">Método más usado</p><p class="card-value" style="font-size:14px">Efectivo</p><p class="card-sub">68% de las ventas</p></div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <p style="font-size:12px;font-weight:500;margin-bottom:8px">Ventas por semana (abril)</p>
+            <div class="bar-chart">
+              <div class="bar-wrap"><div class="bar" style="height:55%"></div><div class="bar-label">Sem 1</div></div>
+              <div class="bar-wrap"><div class="bar" style="height:70%"></div><div class="bar-label">Sem 2</div></div>
+              <div class="bar-wrap"><div class="bar" style="height:85%"></div><div class="bar-label">Sem 3</div></div>
+              <div class="bar-wrap"><div class="bar" style="height:100%"></div><div class="bar-label">Sem 4</div></div>
+            </div>
+          </div>
+          <div class="card">
+            <p style="font-size:12px;font-weight:500;margin-bottom:8px">Balance — ingresos vs gastos</p>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
+              <div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--color-text-secondary);margin-bottom:3px"><span>Ingresos</span><span>$6.240.000</span></div><div class="progress-bar"><div class="progress-fill" style="width:100%;background:#639922"></div></div></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--color-text-secondary);margin-bottom:3px"><span>Gastos</span><span>$1.850.000</span></div><div class="progress-bar"><div class="progress-fill" style="width:30%;background:#E24B4A"></div></div></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--color-text-secondary);margin-bottom:3px"><span>Ganancia</span><span>$4.390.000</span></div><div class="progress-bar"><div class="progress-fill" style="width:70%;background:#2C5F8A"></div></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <p style="font-size:12px;font-weight:500;margin-bottom:8px">Productos más vendidos — abril 2026</p>
+          <div class="report-bar" style="margin-bottom:8px"><span class="report-bar-label">Club Colombia</span><div class="report-bar-track"><div class="report-bar-fill" style="width:90%"></div></div><span class="report-bar-val">$1.284.000</span></div>
+          <div class="report-bar" style="margin-bottom:8px"><span class="report-bar-label">Águila 250ml</span><div class="report-bar-track"><div class="report-bar-fill" style="width:70%"></div></div><span class="report-bar-val">$890.000</span></div>
+          <div class="report-bar" style="margin-bottom:8px"><span class="report-bar-label">Costeña 330ml</span><div class="report-bar-track"><div class="report-bar-fill" style="width:50%"></div></div><span class="report-bar-val">$552.000</span></div>
+          <div class="report-bar"><span class="report-bar-label">Poker lata</span><div class="report-bar-track"><div class="report-bar-fill" style="width:35%"></div></div><span class="report-bar-val">$415.000</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== 8. USUARIOS ====== -->
+<div class="screen">
+  <div class="app-shell">
+    <div class="topbar">
+      <div class="topbar-left"><div class="topbar-logo">BC</div><span class="topbar-title">Bodega Coco Bonita</span></div>
+      <div class="topbar-right"><div class="topbar-user"><div class="topbar-avatar">CA</div><span>Carlos A.</span><span class="topbar-badge">ADMIN</span></div><span class="topbar-logout">Salir</span></div>
+    </div>
+    <div class="app-body">
+      <div class="sidebar">
+        <div class="s-item"><div class="s-icon">▦</div>Dashboard</div>
+        <div class="s-item"><div class="s-icon">🛒</div>Ventas</div>
+        <div class="s-item"><div class="s-icon">▤</div>Inventario</div>
+        <div class="s-item"><div class="s-icon">👥</div>Clientes</div>
+        <div class="s-item"><div class="s-icon">💰</div>Gastos</div>
+        <div class="s-item"><div class="s-icon">📈</div>Reportes</div>
+        <div class="s-sep"></div>
+        <div class="s-item active"><div class="s-icon">⚙</div>Usuarios</div>
+        <div class="s-item"><div class="s-icon">🏪</div>Sucursales</div>
+      </div>
+      <div class="content">
+        <p class="page-title">Gestión de usuarios</p>
+        <p class="page-sub">Solo el ADMIN puede crear, editar o desactivar usuarios del sistema</p>
+
+        <div class="metric-grid-3">
+          <div class="card"><p class="card-title">Total usuarios</p><p class="card-value">4</p></div>
+          <div class="card"><p class="card-title">Administradores</p><p class="card-value">1</p></div>
+          <div class="card"><p class="card-title">Empleados</p><p class="card-value">3</p></div>
+        </div>
+
+        <div class="search-row">
+          <input class="search-input" placeholder="Buscar usuario por nombre o correo..."/>
+          <button class="btn-primary btn-sm">+ Nuevo usuario</button>
+        </div>
+
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>Usuario</th><th>Correo</th><th>Rol</th><th>Último acceso</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><div style="display:flex;align-items:center;gap:6px"><div class="user-avatar">CA</div>Carlos Andrés</div></td>
+                <td>admin@bodegacocobonita.com</td>
+                <td><span class="badge badge-blue">ADMIN</span></td>
+                <td>Hoy, 09:45</td>
+                <td><span class="badge badge-green">Activo</span></td>
+                <td><button class="btn-secondary btn-sm">Editar</button></td>
+              </tr>
+              <tr>
+                <td><div style="display:flex;align-items:center;gap:6px"><div class="user-avatar">GV</div>Gabriela V.</div></td>
+                <td>gabriela.v@bodegacocobonita.com</td>
+                <td><span class="badge badge-gray">EMPLEADO</span></td>
+                <td>Hoy, 08:30</td>
+                <td><span class="badge badge-green">Activo</span></td>
+                <td><button class="btn-secondary btn-sm">Editar</button></td>
+              </tr>
+              <tr>
+                <td><div style="display:flex;align-items:center;gap:6px"><div class="user-avatar">JR</div>Juan R.</div></td>
+                <td>juan.r@bodegacocobonita.com</td>
+                <td><span class="badge badge-gray">EMPLEADO</span></td>
+                <td>25/04/2026</td>
+                <td><span class="badge badge-green">Activo</span></td>
+                <td><button class="btn-secondary btn-sm">Editar</button></td>
+              </tr>
+              <tr>
+                <td><div style="display:flex;align-items:center;gap:6px"><div class="user-avatar">PM</div>Pedro M.</div></td>
+                <td>pedro.m@bodegacocobonita.com</td>
+                <td><span class="badge badge-gray">EMPLEADO</span></td>
+                <td>10/03/2026</td>
+                <td><span class="badge badge-amber">Inactivo</span></td>
+                <td><button class="btn-secondary btn-sm">Editar</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <p style="font-size:12px;font-weight:500;margin-bottom:10px">Crear nuevo usuario</p>
+          <div class="form-row form-row-2">
+            <div><label class="form-label">Nombre completo</label><input class="form-input" placeholder="Nombre del empleado"/></div>
+            <div><label class="form-label">Correo institucional</label><input class="form-input" placeholder="correo@bodegacocobonita.com"/></div>
+          </div>
+          <div class="form-row form-row-2">
+            <div><label class="form-label">Contraseña temporal</label><input class="form-input" type="password" placeholder="Mín. 8 caracteres"/></div>
+            <div><label class="form-label">Rol</label><select class="form-select"><option>EMPLEADO</option><option>ADMIN</option></select></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn-secondary">Cancelar</button>
+            <button class="btn-primary">Crear usuario</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+function show(i){
+  document.querySelectorAll('.screen').forEach((s,idx)=>{s.classList.toggle('active',idx===i)});
+  document.querySelectorAll('.nav-btn').forEach((b,idx)=>{b.classList.toggle('active',idx===i)});
+}
+</script>
