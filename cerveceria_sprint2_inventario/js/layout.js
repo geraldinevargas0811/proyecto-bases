@@ -99,7 +99,7 @@ const Layout = (() => {
     html += '</nav>';
     html += `
       <div class="sidebar-footer">
-        <p>v1.0 — BDA 2026<br/><span>Sec. 020-83/85</span></p>
+        <p>v1.0 — Bases de Datos 2026<br/><span>Sec. 020-83/85</span></p>
       </div>`;
     return html;
   }

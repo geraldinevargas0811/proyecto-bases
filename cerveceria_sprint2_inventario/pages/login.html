@@ -425,7 +425,7 @@
     </div>
   </div>
 
-  <p class="panel-tag">Universidad Distrital · Bases de Datos Avanzadas · 2026</p>
+  <p class="panel-tag">Universidad Distrital · Bases de Datos · 2026</p>
 </div>
 
 <!-- ====== RIGHT PANEL: FORM ====== -->
@@ -514,7 +514,7 @@
 
     <div class="login-footer">
       <p>Sistema de uso exclusivo del personal autorizado de<br/><strong>Cervecería Bodega Coco Bonita</strong></p>
-      <span class="version-tag">⚙ v1.0 — Bases de Datos Avanzadas 2026</span>
+      <span class="version-tag">⚙ v1.0 — Bases de Datos 2026</span>
     </div>
 
   </div>
@@ -561,6 +561,8 @@
 </div>
 
 <!-- ====== SCRIPTS ====== -->
+<script>window.CBC_API_ORIGIN = window.CBC_API_ORIGIN || 'http://localhost:8082';</script>
+<script src="../js/api.js"></script>
 <script src="../js/auth.js"></script>
 <script src="../js/validaciones.js"></script>
 <script>
@@ -665,12 +667,8 @@
     UI.setLoading(btn, true);
 
     try {
-      await fetch('/api/auth/recover', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: emailEl.value.trim() })
-      });
-    } catch { /* silent */ }
+      await Auth.recoverPassword(emailEl.value.trim());
+    } catch { /* silent — no revelar si el correo existe */ }
 
     UI.setLoading(btn, false);
     document.getElementById('recover-success').style.display = 'flex';

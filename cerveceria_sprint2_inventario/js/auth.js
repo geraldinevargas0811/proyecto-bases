@@ -49,6 +49,30 @@ const Auth = (() => {
     return Date.now() >= payload.exp * 1000;
   }
 
+  function normalizeUser(user) {
+    if (!user) return null;
+    const role = user.role || user.rol;
+    return {
+      ...user,
+      role: role ? String(role).toUpperCase() : role,
+      name: user.name || user.fullName || user.nombre,
+      branchId: user.branchId ?? user.idBranch ?? user.id_branch
+    };
+  }
+
+  /* ---- Construye usuario desde LoginResponse o MeResponse ---- */
+  function userFromAuthPayload(data) {
+    if (!data) return null;
+    return normalizeUser({
+      id:       data.id ?? data.idUser,
+      email:    data.email,
+      name:     data.name,
+      role:     data.role,
+      branchId: data.branchId,
+      active:   data.active
+    });
+  }
+
   /* ---- Auth state ---- */
   function isAuthenticated() {
     const token = getToken();
@@ -86,7 +110,6 @@ const Auth = (() => {
     if (allowedRoles && allowedRoles.length) {
       const role = getRole();
       if (!allowedRoles.includes(role)) {
-        // Empleado intenta acceder a módulo de admin
         UI.toast('No tienes permisos para acceder a este módulo.', 'error');
         setTimeout(() => { window.location.href = 'ventas.html'; }, 1500);
         return false;
@@ -95,43 +118,42 @@ const Auth = (() => {
     return true;
   }
 
-  /* ---- API login ---- */
+  /* ---- API login (LoginResponse dentro de ApiResponse.data) ---- */
   async function login(email, password) {
-    const response = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password })
-    });
+    const data = await API.auth.login({ email, password });
 
-    const data = await response.json();
+    const token = data?.token || data?.accessToken;
+    if (!token) throw new Error('Respuesta del servidor inválida.');
 
-    if (!response.ok) {
-      // Errores conocidos del backend
-      const msg = data?.message || data?.error || 'Credenciales incorrectas.';
-      throw new Error(msg);
-    }
-
-    const { token, user } = data;
-    if (!token || !user) throw new Error('Respuesta del servidor inválida.');
-
+    const user = userFromAuthPayload(data);
     saveSession(token, user);
-    return { token, user };
+
+    try {
+      const profile = await API.auth.me();
+      if (profile) saveSession(token, userFromAuthPayload(profile));
+    } catch { /* usar datos del login */ }
+
+    return { token, user: getUser() };
   }
 
   /* ---- API logout ---- */
   async function logout() {
-    const token = getToken();
     try {
-      await fetch('/api/auth/logout', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      });
+      await API.auth.logout();
     } catch { /* silent fail */ }
     clearSession();
     window.location.href = 'login.html';
+  }
+
+  async function recoverPassword(email) {
+    await API.auth.forgotPassword({ email });
+  }
+
+  async function fetchMe() {
+    const profile = await API.auth.me();
+    const token   = getToken();
+    if (profile && token) saveSession(token, userFromAuthPayload(profile));
+    return getUser();
   }
 
   /* ---- Headers autenticados ---- */
@@ -145,6 +167,8 @@ const Auth = (() => {
   return {
     login,
     logout,
+    recoverPassword,
+    fetchMe,
     isAuthenticated,
     getToken,
     getUser,
@@ -163,7 +187,6 @@ const Auth = (() => {
    ============================================================ */
 const UI = (() => {
 
-  /* ---- Toast notifications ---- */
   function getToastContainer() {
     let c = document.getElementById('toast-container');
     if (!c) {
@@ -194,7 +217,6 @@ const UI = (() => {
     }, duration);
   }
 
-  /* ---- Loading state on button ---- */
   function setLoading(btn, loading) {
     if (loading) {
       btn._originalText = btn.innerHTML;
@@ -208,7 +230,6 @@ const UI = (() => {
     }
   }
 
-  /* ---- Render navbar user info ---- */
   function renderNavbarUser() {
     const user = Auth.getUser();
     if (!user) return;
@@ -226,7 +247,6 @@ const UI = (() => {
     }
   }
 
-  /* ---- Mark active sidebar item ---- */
   function markActiveSidebarItem() {
     const page = window.location.pathname.split('/').pop();
     document.querySelectorAll('.s-item[data-page]').forEach(el => {
@@ -234,7 +254,6 @@ const UI = (() => {
     });
   }
 
-  /* ---- Filter sidebar by role ---- */
   function filterSidebarByRole() {
     const role = Auth.getRole();
     document.querySelectorAll('.s-item[data-roles]').forEach(el => {
