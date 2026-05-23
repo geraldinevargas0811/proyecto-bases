@@ -120,6 +120,144 @@ const API = (() => {
     return s ? `?${s}` : '';
   }
 
+  /* ---- Mock helpers (reportes / endpoints pendientes en backend) ---- */
+  function fetchWithMock(realFn, mockFn) {
+    return realFn().catch(err => {
+      const msg = (err?.message || '').toLowerCase();
+      const notReady = msg.includes('404') || msg.includes('no fue encontrado')
+        || msg.includes('sin conexión') || msg.includes('pendiente');
+      if (notReady || window.CBC_API_USE_MOCK) {
+        console.warn('[API] Usando datos mock:', err?.message || err);
+        return mockFn();
+      }
+      throw err;
+    });
+  }
+
+  function mockSalesByDay(days) {
+    const labels = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    const values = [1800000, 1200000, 2100000, 1600000, 2600000, 3200000, 2900000];
+    const out = [];
+    const today = new Date();
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
+      const idx = d.getDay();
+      out.push({
+        date: d.toISOString().slice(0, 10),
+        label: labels[idx],
+        total: values[idx % values.length]
+      });
+    }
+    return out;
+  }
+
+  const ReportMocks = {
+    summary(params = {}) {
+      const period = params.period || 'month';
+      const base = {
+        daySalesTotal: 487000,
+        monthSalesTotal: 6240000,
+        monthProfit: 4390000,
+        monthExpenses: 1850000,
+        pendingClientsCount: 5,
+        transactionCount: 142,
+        salesByDay: mockSalesByDay(7)
+      };
+      if (period === 'day') return { ...base, totalSales: base.daySalesTotal };
+      if (period === 'custom') {
+        return {
+          ...base,
+          totalSales: 2100000,
+          totalIncome: 2100000,
+          totalExpenses: 680000,
+          netProfit: 1420000,
+          transactionCount: 48
+        };
+      }
+      return base;
+    },
+    topProducts(limit = 5) {
+      return [
+        { productName: 'Club Colombia', quantitySold: 214 },
+        { productName: 'Águila', quantitySold: 178 },
+        { productName: 'Costeña', quantitySold: 120 },
+        { productName: 'Poker lata', quantitySold: 84 },
+        { productName: 'Redds', quantitySold: 62 }
+      ].slice(0, limit);
+    },
+    stockAlerts() {
+      return [
+        { id: 1, name: 'Club Colombia 330ml', stock: 8, stockMinimo: 20, branchName: 'Centro' },
+        { id: 2, name: 'Águila botella', stock: 5, stockMinimo: 15, branchName: 'Centro' },
+        { id: 3, name: 'Poker lata', stock: 3, stockMinimo: 12, branchName: 'Norte' }
+      ];
+    },
+    clientBalances() {
+      return [
+        { id: 1, name: 'Ramón Torres', balance: 85000 },
+        { id: 2, name: 'Fernando Ríos', balance: 135000 },
+        { id: 3, name: 'María López', balance: 45000 },
+        { id: 4, name: 'Carlos Méndez', balance: 32000 },
+        { id: 5, name: 'Ana Gutiérrez', balance: 23000 }
+      ];
+    },
+    outgoingsBalance(params) {
+      const mult = params.from && params.to ? 0.6 : 1;
+      return {
+        totalIncome: Math.round(6240000 * mult),
+        totalExpenses: Math.round(1850000 * mult),
+        netProfit: Math.round(4390000 * mult)
+      };
+    },
+    salesReport(params) {
+      const page = Number(params.page ?? 0);
+      const size = Number(params.size ?? 10);
+      const methods = ['CASH', 'CARD', 'TRANSFER', 'CREDIT'];
+      const clients = ['Consumidor final', 'Ramón Torres', 'Fernando Ríos', 'María López'];
+      const users = ['Admin Coco', 'Juan Pérez', 'Laura Vega'];
+      const all = Array.from({ length: 37 }, (_, i) => {
+        const d = new Date();
+        d.setDate(d.getDate() - (i % 14));
+        return {
+          id: 1000 + i,
+          saleDate: d.toISOString(),
+          date: d.toISOString().slice(0, 10),
+          clientName: clients[i % clients.length],
+          total: 45000 + (i * 3200),
+          paymentMethod: methods[i % methods.length],
+          userName: users[i % users.length]
+        };
+      });
+      const start = page * size;
+      const slice = all.slice(start, start + size);
+      return {
+        content: slice,
+        items: slice,
+        totalElements: all.length,
+        totalPages: Math.ceil(all.length / size),
+        number: page,
+        size
+      };
+    }
+  };
+
+  function aggregateTopProducts(sales, limit) {
+    const map = new Map();
+    sales.forEach(sale => {
+      const items = sale.items || sale.details || sale.lines || [];
+      items.forEach(item => {
+        const name = item.productName || item.name || `Producto ${item.productId || ''}`;
+        const qty = Number(item.quantity || item.qty || 0);
+        map.set(name, (map.get(name) || 0) + qty);
+      });
+    });
+    return [...map.entries()]
+      .map(([productName, quantitySold]) => ({ productName, quantitySold }))
+      .sort((a, b) => b.quantitySold - a.quantitySold)
+      .slice(0, limit);
+  }
+
   /* ---- Endpoints por módulo (rutas reales del backend) ---- */
   return {
     BASE_URL,
@@ -231,7 +369,11 @@ const API = (() => {
       create: (data)         => post('/clients', data),
       update: (id, data)     => put(`/clients/${id}`, data),
       statement: (id)        => get(`/clients/${id}/account-statement`),
-      registerInstallment: (id, data) => post(`/clients/${id}/installments`, data)
+      registerInstallment: (id, data) => post(`/clients/${id}/installments`, data),
+      balances: () => fetchWithMock(
+        () => get('/clients/balances'),
+        () => ReportMocks.clientBalances()
+      )
     },
 
     ventas: {
@@ -251,8 +393,75 @@ const API = (() => {
       create: () => Promise.reject(new Error('Gastos: API REST pendiente en el backend.'))
     },
 
+    outgoings: {
+      balance: (params = {}) => fetchWithMock(
+        () => get(`/outgoings/balance${toQuery({
+          from: params.from,
+          to: params.to,
+          branchId: params.branchId
+        })}`),
+        () => ReportMocks.outgoingsBalance(params)
+      )
+    },
+
+    reports: {
+      summary(params = {}) {
+        const { period = 'month', from, to, branchId } = params;
+        return fetchWithMock(
+          () => get(`/reports/summary${toQuery({ period, from, to, branchId })}`),
+          () => ReportMocks.summary(params)
+        );
+      },
+
+      sales(params = {}) {
+        const { from, to, branchId, page = 0, size = 10 } = params;
+        return fetchWithMock(
+          () => get(`/reports/sales${toQuery({ from, to, branchId, page, size })}`),
+          () => ReportMocks.salesReport(params)
+        );
+      },
+
+      topProducts(params = {}) {
+        const { from, to, branchId, limit = 5 } = params;
+        return fetchWithMock(
+          async () => {
+            const data = await get(`/sales${toQuery({ from, to, branchId, page: 0, size: 200 })}`);
+            return aggregateTopProducts(unwrapList(data), limit);
+          },
+          () => ReportMocks.topProducts(limit)
+        );
+      },
+
+      salesByDay(params = {}) {
+        const { days = 7, branchId } = params;
+        return fetchWithMock(
+          async () => {
+            const data = await get(`/reports/summary${toQuery({ period: 'week', branchId })}`);
+            return data.salesByDay || data.dailySales || mockSalesByDay(days);
+          },
+          () => mockSalesByDay(days)
+        );
+      },
+
+      stockAlerts(branchId) {
+        const id = branchId ?? undefined;
+        return fetchWithMock(
+          () => get(`/inventory/products/alerts${toQuery({ branchId: id })}`)
+            .catch(() => get(`/products/alerts${toQuery({ idBranch: id, branchId: id })}`)),
+          () => ReportMocks.stockAlerts()
+        );
+      }
+    },
+
     reportes: {
-      ventas: () => Promise.reject(new Error('Reportes: API REST pendiente en el backend.'))
+      ventas: (params) => fetchWithMock(
+        () => get(`/reports/sales${toQuery(params)}`),
+        () => ReportMocks.salesReport(params)
+      ),
+      resumen: (params) => fetchWithMock(
+        () => get(`/reports/summary${toQuery(params)}`),
+        () => ReportMocks.summary(params)
+      )
     },
 
     /* Alias legacy usados en pantallas antiguas */

@@ -8,499 +8,143 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet"/>
   <link rel="stylesheet" href="../css/global.css"/>
-  <style>
-    /* ====== DASHBOARD SPECIFIC ====== */
-
-    /* Metric card accent line */
-    .card-accent {
-      border-top: 3px solid var(--navy);
-      border-radius: var(--radius-lg);
-      position: relative;
-      overflow: hidden;
-    }
-    .card-accent::after {
-      content: attr(data-icon);
-      position: absolute;
-      right: 16px;
-      bottom: 10px;
-      font-size: 36px;
-      opacity: .06;
-      pointer-events: none;
-    }
-
-    .card-accent.accent-green  { border-top-color: var(--green); }
-    .card-accent.accent-red    { border-top-color: var(--red); }
-    .card-accent.accent-amber  { border-top-color: var(--amber); }
-    .card-accent.accent-blue   { border-top-color: var(--blue-mid); }
-
-    /* Trend pill */
-    .trend {
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      font-size: 11px;
-      font-weight: 500;
-      padding: 2px 7px;
-      border-radius: 99px;
-    }
-    .trend-up   { background: var(--green-bg);  color: #1a7a42; }
-    .trend-down { background: var(--red-bg);    color: var(--red); }
-    .trend-flat { background: var(--gray-light); color: var(--gray-text); }
-
-    /* Bar chart */
-    .bar-chart-wrap {
-      display: flex;
-      align-items: flex-end;
-      gap: 6px;
-      height: 100px;
-      margin-top: 12px;
-      padding-bottom: 20px;
-      position: relative;
-    }
-
-    .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-
-    .bar-bar {
-      width: 100%;
-      border-radius: 4px 4px 0 0;
-      background: linear-gradient(180deg, var(--blue-mid) 0%, var(--navy) 100%);
-      min-height: 4px;
-      transition: opacity .2s;
-      cursor: default;
-      position: relative;
-    }
-
-    .bar-bar:hover { opacity: .8; }
-
-    /* Tooltip on hover */
-    .bar-bar::after {
-      content: attr(data-val);
-      position: absolute;
-      top: -24px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: var(--navy);
-      color: #fff;
-      font-size: 9px;
-      padding: 2px 6px;
-      border-radius: 4px;
-      white-space: nowrap;
-      opacity: 0;
-      transition: opacity .15s;
-      pointer-events: none;
-    }
-
-    .bar-bar:hover::after { opacity: 1; }
-
-    .bar-lbl { font-size: 9px; color: var(--gray-text); margin-top: 2px; }
-
-    /* Horizontal bar (products) */
-    .h-bar-wrap { display: flex; flex-direction: column; gap: 10px; }
-
-    .h-bar-item { display: flex; align-items: center; gap: 10px; }
-
-    .h-bar-label { font-size: 12px; color: var(--text-sub); width: 100px; text-align: right; flex-shrink: 0; }
-
-    .h-bar-track {
-      flex: 1;
-      height: 10px;
-      background: var(--gray-light);
-      border-radius: 99px;
-      overflow: hidden;
-    }
-
-    .h-bar-fill {
-      height: 100%;
-      border-radius: 99px;
-      background: linear-gradient(90deg, var(--navy) 0%, var(--blue-mid) 100%);
-      transition: width .8s var(--ease);
-    }
-
-    .h-bar-val { font-size: 11px; color: var(--gray-text); width: 50px; flex-shrink: 0; }
-
-    /* Credit alert row */
-    .credit-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 9px 0;
-      border-bottom: 1px solid var(--gray-light);
-      font-size: 13px;
-    }
-    .credit-row:last-child { border-bottom: none; }
-
-    /* Quick actions */
-    .quick-actions { display: flex; flex-direction: column; gap: 8px; }
-
-    .quick-btn {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 14px;
-      border: 1.5px solid var(--gray-mid);
-      border-radius: var(--radius-md);
-      background: var(--white);
-      color: var(--text-main);
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      text-decoration: none;
-      transition: all var(--dur-fast) var(--ease);
-    }
-
-    .quick-btn:hover {
-      border-color: var(--navy);
-      background: var(--navy);
-      color: #fff;
-      transform: translateX(4px);
-      box-shadow: var(--shadow-sm);
-    }
-
-    .quick-btn .q-icon {
-      width: 28px;
-      height: 28px;
-      border-radius: var(--radius-sm);
-      background: var(--navy);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 13px;
-      color: #fff;
-      flex-shrink: 0;
-      transition: background var(--dur-fast);
-    }
-
-    .quick-btn:hover .q-icon { background: rgba(255,255,255,.2); }
-
-    /* Entrance animations */
-    .fade-in {
-      opacity: 0;
-      transform: translateY(12px);
-      animation: fadeUp .4s var(--ease) forwards;
-    }
-    @keyframes fadeUp {
-      to { opacity: 1; transform: none; }
-    }
-
-    .d-0 { animation-delay: .05s; }
-    .d-1 { animation-delay: .10s; }
-    .d-2 { animation-delay: .15s; }
-    .d-3 { animation-delay: .20s; }
-    .d-4 { animation-delay: .25s; }
-    .d-5 { animation-delay: .30s; }
-    .d-6 { animation-delay: .35s; }
-  </style>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
 
-<!-- ====== TOAST ====== -->
-<div id="toast-container" class="toast-container"></div>
-
-<!-- ====== TOPBAR + SIDEBAR (inline para simplificar) ====== -->
-<nav class="topbar">
-  <div class="topbar-left">
-    <div class="topbar-logo">BC</div>
-    <div class="topbar-brand">
-      <span class="topbar-brand-name">Bodega Coco Bonita</span>
-      <span class="topbar-brand-sub">Sistema de Gestión</span>
-    </div>
-  </div>
-  <div class="topbar-right">
-    <div class="topbar-notif" title="Notificaciones">
-      🔔<span class="notif-dot"></span>
-    </div>
-    <div class="topbar-user">
-      <div class="topbar-avatar" id="navbar-avatar">??</div>
-      <div class="topbar-user-info">
-        <div class="topbar-user-name" id="navbar-user-name">Cargando...</div>
-        <span class="topbar-user-role" id="navbar-user-role">—</span>
-      </div>
-    </div>
-    <button class="btn-logout" id="btn-logout">⏏ Salir</button>
-  </div>
-</nav>
-
-<aside class="sidebar">
-  <nav>
-    <p class="sidebar-section-label">Principal</p>
-    <a class="s-item active" href="dashboard.html" data-page="dashboard.html">
-      <span class="s-icon">▦</span> Dashboard
-    </a>
-    <a class="s-item" href="ventas.html" data-page="ventas.html">
-      <span class="s-icon">🛒</span> Ventas
-    </a>
-
-    <p class="sidebar-section-label s-section" data-roles="ADMIN" style="margin-top:4px">Gestión</p>
-    <a class="s-item" href="inventario.html" data-roles="ADMIN">
-      <span class="s-icon">📦</span> Inventario
-      <span class="s-badge" id="badge-stock">3</span>
-    </a>
-    <a class="s-item" href="clientes.html" data-roles="ADMIN">
-      <span class="s-icon">👥</span> Clientes
-    </a>
-    <a class="s-item" href="gastos.html" data-roles="ADMIN">
-      <span class="s-icon">💰</span> Gastos
-    </a>
-    <a class="s-item" href="reportes.html" data-roles="ADMIN">
-      <span class="s-icon">📈</span> Reportes
-    </a>
-    <div class="sidebar-sep"></div>
-    <p class="sidebar-section-label s-section" data-roles="ADMIN">Administración</p>
-    <a class="s-item" href="usuarios.html" data-roles="ADMIN">
-      <span class="s-icon">⚙</span> Usuarios
-    </a>
-    <a class="s-item" href="sucursales.html" data-roles="ADMIN">
-      <span class="s-icon">🏪</span> Sucursales
-    </a>
-  </nav>
-  <div style="margin-top:auto;padding:16px 20px;border-top:1px solid rgba(255,255,255,.07)">
-    <p style="font-size:10px;color:rgba(255,255,255,.25);line-height:1.5">v1.0 — Bases de Datos 2026</p>
-  </div>
-</aside>
-
-<!-- ====== MAIN ====== -->
 <div class="app-wrapper">
   <main class="main-content">
 
-    <!-- Page header -->
-    <div class="page-header fade-in d-0">
+    <div class="page-header">
       <h1>Dashboard</h1>
       <p id="dashboard-date">Cargando fecha...</p>
     </div>
 
-    <!-- Stock alert -->
-    <div class="alert alert-warning fade-in d-1" id="stock-alert">
+    <div class="alert alert-warning" id="stock-alert-banner" style="display:none">
       <span class="alert-icon">⚠</span>
-      <span><strong>3 productos</strong> tienen stock por debajo del mínimo establecido.
-        <a href="inventario.html" style="color:inherit;font-weight:600;margin-left:6px;">Revisar inventario →</a>
-      </span>
+      <span id="stock-alert-text"></span>
     </div>
 
-    <!-- Metric cards -->
-    <div class="metric-grid fade-in d-2">
-
-      <div class="card card-accent accent-blue" data-icon="🛒">
+    <!-- Tarjetas resumen -->
+    <div class="metric-grid" id="metric-cards">
+      <div class="card card-accent accent-blue card-loading" data-card="day">
         <div class="card-metric">
-          <span class="card-metric-label">Ventas hoy</span>
-          <span class="card-metric-value">$487.000</span>
-          <span class="card-metric-sub">
-            <span class="trend trend-up">↑ 12%</span>&nbsp; 12 transacciones
-          </span>
+          <span class="card-metric-label">Ventas del día</span>
+          <span class="card-metric-value" id="card-day-sales">—</span>
+          <span class="card-metric-sub" id="card-day-sub">Cargando...</span>
         </div>
       </div>
-
-      <div class="card card-accent accent-green" data-icon="💵">
+      <div class="card card-accent accent-green card-loading" data-card="month">
         <div class="card-metric">
-          <span class="card-metric-label">Ingresos del mes</span>
-          <span class="card-metric-value">$6.240.000</span>
-          <span class="card-metric-sub">
-            <span class="trend trend-up">↑ 8%</span>&nbsp; vs mes anterior
-          </span>
+          <span class="card-metric-label">Ventas del mes</span>
+          <span class="card-metric-value" id="card-month-sales">—</span>
+          <span class="card-metric-sub" id="card-month-sub">Cargando...</span>
         </div>
       </div>
-
-      <div class="card card-accent accent-amber" data-icon="💰">
+      <div class="card card-accent accent-amber card-loading" data-card="profit">
         <div class="card-metric">
-          <span class="card-metric-label">Gastos del mes</span>
-          <span class="card-metric-value">$1.850.000</span>
-          <span class="card-metric-sub">
-            Arriendo, servicios, otros
-          </span>
+          <span class="card-metric-label">Utilidad estimada del mes</span>
+          <span class="card-metric-value text-green" id="card-month-profit">—</span>
+          <span class="card-metric-sub">Ingresos − gastos del período</span>
         </div>
       </div>
-
-      <div class="card card-accent accent-green" data-icon="📈">
+      <div class="card card-accent accent-red card-loading" data-card="clients">
         <div class="card-metric">
-          <span class="card-metric-label">Balance neto</span>
-          <span class="card-metric-value" style="color:var(--green)">$4.390.000</span>
-          <span class="card-metric-sub">
-            <span class="trend trend-up">↑ Ganancia estimada</span>
-          </span>
+          <span class="card-metric-label">Clientes con saldo pendiente</span>
+          <span class="card-metric-value" id="card-pending-clients">—</span>
+          <span class="card-metric-sub" id="card-pending-sub">Cargando...</span>
         </div>
       </div>
-
     </div>
 
-    <!-- Charts row -->
-    <div class="metric-grid-2 fade-in d-3">
-
-      <!-- Bar chart ventas -->
-      <div class="card">
-        <div class="d-flex align-center justify-between">
-          <p style="font-size:13px;font-weight:500;color:var(--text-main)">Ventas últimos 7 días</p>
-          <span class="badge badge-blue">Abr 2026</span>
+    <div class="metric-grid-2">
+      <!-- Gráfica líneas: ventas 7 días -->
+      <div class="card chart-card">
+        <div class="card-header-row">
+          <h2>Ventas por día (últimos 7 días)</h2>
+          <span class="badge badge-blue" id="chart-period-badge">—</span>
         </div>
-        <div class="bar-chart-wrap">
-          <div class="bar-col">
-            <div class="bar-bar" style="height:40%" data-val="$1.2M"></div>
-            <span class="bar-lbl">L</span>
+        <div class="chart-wrap chart-wrap--line" id="sales-chart-wrap">
+          <div class="section-loading" id="chart-loading">
+            <span class="spinner spinner-dark"></span>
+            <span>Cargando gráfica...</span>
           </div>
-          <div class="bar-col">
-            <div class="bar-bar" style="height:65%" data-val="$2.1M"></div>
-            <span class="bar-lbl">M</span>
-          </div>
-          <div class="bar-col">
-            <div class="bar-bar" style="height:50%" data-val="$1.6M"></div>
-            <span class="bar-lbl">X</span>
-          </div>
-          <div class="bar-col">
-            <div class="bar-bar" style="height:80%" data-val="$2.6M"></div>
-            <span class="bar-lbl">J</span>
-          </div>
-          <div class="bar-col">
-            <div class="bar-bar" style="height:100%" data-val="$3.2M"></div>
-            <span class="bar-lbl">V</span>
-          </div>
-          <div class="bar-col">
-            <div class="bar-bar" style="height:90%" data-val="$2.9M"></div>
-            <span class="bar-lbl">S</span>
-          </div>
-          <div class="bar-col">
-            <div class="bar-bar" style="height:55%" data-val="$1.8M"></div>
-            <span class="bar-lbl">D</span>
-          </div>
+          <canvas id="sales-line-chart" height="120" style="display:none"></canvas>
         </div>
       </div>
 
-      <!-- Horizontal bar productos -->
+      <!-- Top 5 productos -->
       <div class="card">
-        <div class="d-flex align-center justify-between mb-12">
-          <p style="font-size:13px;font-weight:500;color:var(--text-main)">Productos más vendidos</p>
-          <a href="reportes.html" style="font-size:12px;color:var(--blue-mid);text-decoration:none;">Ver todos →</a>
+        <div class="card-header-row">
+          <h2>Top 5 productos más vendidos</h2>
+          <a href="reportes.html" class="link-muted">Ver reportes →</a>
         </div>
-        <div class="h-bar-wrap">
-          <div class="h-bar-item">
-            <span class="h-bar-label">Club Colombia</span>
-            <div class="h-bar-track"><div class="h-bar-fill" style="width:90%"></div></div>
-            <span class="h-bar-val">214 und</span>
+        <div class="tbl-wrapper" id="top-products-wrap">
+          <div class="section-loading" id="top-products-loading">
+            <span class="spinner spinner-dark"></span>
+            <span>Cargando ranking...</span>
           </div>
-          <div class="h-bar-item">
-            <span class="h-bar-label">Águila</span>
-            <div class="h-bar-track"><div class="h-bar-fill" style="width:70%"></div></div>
-            <span class="h-bar-val">178 und</span>
-          </div>
-          <div class="h-bar-item">
-            <span class="h-bar-label">Costeña</span>
-            <div class="h-bar-track"><div class="h-bar-fill" style="width:50%"></div></div>
-            <span class="h-bar-val">120 und</span>
-          </div>
-          <div class="h-bar-item">
-            <span class="h-bar-label">Poker lata</span>
-            <div class="h-bar-track"><div class="h-bar-fill" style="width:35%"></div></div>
-            <span class="h-bar-val">84 und</span>
+          <table class="tbl" id="top-products-table" style="display:none">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Producto</th>
+                <th class="text-right">Unidades</th>
+              </tr>
+            </thead>
+            <tbody id="top-products-body"></tbody>
+          </table>
+          <div class="empty-state" id="top-products-empty" style="display:none">
+            <p>No hay datos de ventas en el período.</p>
           </div>
         </div>
       </div>
-
     </div>
 
-    <!-- Bottom row -->
-    <div class="metric-grid-2 fade-in d-4">
-
-      <!-- Credits -->
-      <div class="card">
-        <div class="d-flex align-center justify-between mb-12">
-          <p style="font-size:13px;font-weight:500">Créditos pendientes</p>
-          <span class="badge badge-red">5 clientes</span>
-        </div>
-        <p style="font-family:var(--font-display);font-size:26px;font-weight:600;color:var(--red);margin-bottom:12px">$320.000</p>
-        <div class="credit-row">
-          <span>Ramón Torres</span>
-          <span style="color:var(--red);font-weight:500">$85.000</span>
-        </div>
-        <div class="credit-row">
-          <span>Fernando Ríos</span>
-          <span style="color:var(--red);font-weight:500">$135.000</span>
-        </div>
-        <div class="credit-row">
-          <span>3 clientes más...</span>
-          <span style="color:var(--gray-text);font-size:12px">$100.000</span>
-        </div>
-        <a href="clientes.html" class="btn btn-secondary btn-sm mt-12" style="width:100%;justify-content:center">
-          Ver estado de cuentas
-        </a>
+    <!-- Alertas de stock -->
+    <div class="card mt-20">
+      <div class="card-header-row">
+        <h2>Alertas de stock mínimo</h2>
+        <a href="inventario.html" class="link-muted">Ir a inventario →</a>
       </div>
-
-      <!-- Quick actions -->
-      <div class="card">
-        <p style="font-size:13px;font-weight:500;margin-bottom:14px">Accesos rápidos</p>
-        <div class="quick-actions">
-          <a href="ventas.html" class="quick-btn">
-            <div class="q-icon">🛒</div>
-            Registrar nueva venta
-          </a>
-          <a href="inventario.html" class="quick-btn">
-            <div class="q-icon">📦</div>
-            Entrada de inventario
-          </a>
-          <a href="gastos.html" class="quick-btn">
-            <div class="q-icon">💰</div>
-            Registrar gasto
-          </a>
-          <a href="reportes.html" class="quick-btn">
-            <div class="q-icon">📈</div>
-            Ver reportes del mes
-          </a>
+      <div id="stock-alerts-wrap">
+        <div class="section-loading" id="stock-alerts-loading">
+          <span class="spinner spinner-dark"></span>
+          <span>Revisando inventario...</span>
+        </div>
+        <div class="tbl-wrapper" id="stock-alerts-table-wrap" style="display:none">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th>Sucursal</th>
+                <th class="text-right">Stock actual</th>
+                <th class="text-right">Stock mínimo</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="stock-alerts-body"></tbody>
+          </table>
+        </div>
+        <div class="empty-state" id="stock-alerts-empty" style="display:none">
+          <div class="empty-state-icon">✓</div>
+          <h3>Sin alertas</h3>
+          <p>Todos los productos tienen stock por encima del mínimo.</p>
         </div>
       </div>
-
     </div>
 
   </main>
 </div>
 
-<!-- ====== LOGOUT CONFIRM MODAL ====== -->
-<div class="modal-overlay" id="modal-logout">
-  <div class="modal" style="max-width:400px">
-    <div class="modal-header">
-      <h2 class="modal-title">Cerrar sesión</h2>
-      <button class="modal-close" onclick="document.getElementById('modal-logout').classList.remove('open')">✕</button>
-    </div>
-    <div class="modal-body">
-      <p style="font-size:13px;color:var(--text-sub)">¿Estás seguro de que deseas cerrar tu sesión?</p>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-secondary" onclick="document.getElementById('modal-logout').classList.remove('open')">Cancelar</button>
-      <button class="btn btn-danger" id="confirm-logout">Sí, cerrar sesión</button>
-    </div>
-  </div>
-</div>
-
-<!-- ====== SCRIPTS ====== -->
+<script>window.CBC_API_ORIGIN = window.CBC_API_ORIGIN || 'http://localhost:8082';</script>
 <script src="../js/api.js"></script>
 <script src="../js/auth.js"></script>
+<script src="../js/layout.js"></script>
+<script src="../js/dashboard.js"></script>
 <script>
-  /* ---- Auth guard ---- */
-  if (!Auth.isAuthenticated()) { window.location.href = 'login.html'; }
-  Auth.requireAuth(['ADMIN', 'EMPLOYEE']);
-
-  /* ---- Render navbar ---- */
-  UI.renderNavbarUser();
-  UI.filterSidebarByRole();
-
-  /* ---- Date ---- */
-  const now  = new Date();
-  const opts = { weekday:'long', year:'numeric', month:'long', day:'numeric' };
-  const dateStr = now.toLocaleDateString('es-CO', opts);
-  document.getElementById('dashboard-date').textContent =
-    'Resumen del negocio — ' + dateStr.charAt(0).toUpperCase() + dateStr.slice(1);
-
-  /* ---- Logout ---- */
-  document.getElementById('btn-logout').addEventListener('click', () => {
-    document.getElementById('modal-logout').classList.add('open');
-  });
-
-  document.getElementById('confirm-logout').addEventListener('click', async () => {
-    const btn = document.getElementById('confirm-logout');
-    UI.setLoading(btn, true);
-    await Auth.logout();
-  });
-
-  document.getElementById('modal-logout').addEventListener('click', (e) => {
-    if (e.target === document.getElementById('modal-logout')) {
-      document.getElementById('modal-logout').classList.remove('open');
-    }
-  });
+  Layout.init({ allowedRoles: ['ADMIN'] });
+  document.addEventListener('DOMContentLoaded', () => Dashboard.init());
 </script>
 </body>
 </html>

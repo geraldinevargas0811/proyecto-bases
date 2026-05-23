@@ -17,7 +17,8 @@ const Auth = (() => {
   }
 
   function getToken() {
-    return sessionStorage.getItem(TOKEN_KEY);
+    return sessionStorage.getItem(TOKEN_KEY)
+      || sessionStorage.getItem('jwt_token');
   }
 
   function getUser() {
@@ -145,6 +146,11 @@ const Auth = (() => {
     window.location.href = 'login.html';
   }
 
+  /* ---- API register (RF-SEG-01 — sin token, solo primer ADMIN) ---- */
+  async function register({ name, email, password }) {
+    await API.auth.register({ name, email, password });
+  }
+
   async function recoverPassword(email) {
     await API.auth.forgotPassword({ email });
   }
@@ -166,6 +172,7 @@ const Auth = (() => {
 
   return {
     login,
+    register,
     logout,
     recoverPassword,
     fetchMe,
