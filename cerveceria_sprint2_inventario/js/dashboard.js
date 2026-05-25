@@ -46,15 +46,27 @@ const Dashboard = (() => {
     if (badge) badge.textContent = month;
   }
 
-  function renderCards(dayData, monthData, balances) {
+  function renderCards(dayData, monthData, balances, outgoingsBalance) {
     const dayTotal = dayData.daySalesTotal ?? dayData.totalSales ?? dayData.total ?? 0;
     const monthTotal = monthData.monthSalesTotal ?? monthData.totalSales ?? monthData.total ?? 0;
-    const profit = monthData.monthProfit ?? monthData.netProfit
-      ?? (monthData.monthSalesTotal - (monthData.monthExpenses || 0));
+
+    // Sprint 5: Utilidad neta del mes (Ingresos - gastos)
+    const profitFromBackend = monthData.monthProfit ?? monthData.netProfit;
+    const fallbackProfit = (monthData.monthSalesTotal - (monthData.monthExpenses || 0));
+    const profit = (profitFromBackend ?? fallbackProfit);
+
+    const utilNeta = outgoingsBalance?.netProfit
+      ?? outgoingsBalance?.net
+      ?? profit;
 
     $('card-day-sales').textContent = formatMoney(dayTotal);
     $('card-month-sales').textContent = formatMoney(monthTotal);
-    $('card-month-profit').textContent = formatMoney(profit);
+
+    const cardProfitEl = $('card-month-profit');
+    if (cardProfitEl) cardProfitEl.textContent = formatMoney(profit);
+
+    const cardNetEl = $('card-month-net-profit');
+    if (cardNetEl) cardNetEl.textContent = formatMoney(utilNeta);
 
     const pending = Array.isArray(balances) ? balances.length
       : (monthData.pendingClientsCount ?? 0);
@@ -201,24 +213,83 @@ const Dashboard = (() => {
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
     const today = now.toISOString().slice(0, 10);
 
+    const recentExpensesKeys = {
+      PERSONAL: 'Personal',
+      MAINTENANCE: 'Mantenimiento',
+      RENT: 'Arriendo',
+      SERVICES: 'Servicios',
+      EMPLOYEE: 'Empleados',
+      OTHER: 'Otros'
+    };
+
+    function renderRecentExpensesByType(list) {
+      const loading = $('recent-expenses-loading');
+      const table = $('recent-expenses-table');
+      const empty = $('recent-expenses-empty');
+      const tbody = $('recent-expenses-body');
+
+      if (loading) loading.style.display = 'none';
+
+      const normalized = Array.isArray(list) ? list : [];
+      if (!normalized.length) {
+        if (table) table.style.display = 'none';
+        if (empty) empty.style.display = 'block';
+        return;
+      }
+
+      const totals = new Map();
+      normalized.forEach(g => {
+        const t = g.type || g.tipo || g.gastoType || '';
+        const key = (typeof t === 'string') ? t.toUpperCase() : t;
+        const label = recentExpensesKeys[key] || key;
+        const val = Number(g.total ?? g.monto ?? g.amount ?? 0);
+        totals.set(label, (totals.get(label) || 0) + (Number.isFinite(val) ? val : 0));
+      });
+
+      const rows = [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+
+      if (empty) empty.style.display = 'none';
+      if (table) table.style.display = 'table';
+
+      tbody.innerHTML = rows.map(([label, total]) => `
+        <tr>
+          <td>${label}</td>
+          <td class="text-right">${formatMoney(total)}</td>
+        </tr>
+      `).join('');
+    }
+
     try {
-      const [daySummary, monthSummary, salesByDay, topProducts, alerts, balances] =
+      const [daySummary, monthSummary, salesByDay, topProducts, alerts, balances, outBalance, gastosList] =
         await Promise.all([
           API.reports.summary({ period: 'day', branchId }),
           API.reports.summary({ period: 'month', branchId }),
           API.reports.salesByDay({ days: 7, branchId }),
           API.reports.topProducts({ from: monthStart, to: today, branchId, limit: 5 }),
           API.reports.stockAlerts(branchId),
-          API.clients.balances()
+          API.clients.balances(),
+          API.outgoings.balance({ from: monthStart, to: today, branchId }),
+          API.gastos?.list
+            ? API.gastos.list({
+                sucursal: branchId,
+                tipo: undefined,
+                from: monthStart,
+                to: today
+              }).catch(() => [])
+            : Promise.resolve([])
         ]);
 
       const chartData = Array.isArray(salesByDay)
         ? salesByDay
         : (monthSummary.salesByDay || []);
-      renderCards(daySummary, monthSummary, balances);
+
+      renderCards(daySummary, monthSummary, balances, outBalance);
       renderLineChart(chartData.length ? chartData : []);
       renderTopProducts(topProducts);
       renderStockAlerts(API.unwrapList(alerts).length ? API.unwrapList(alerts) : alerts);
+
+      // Mini tabla gastos recientes por tipo
+      renderRecentExpensesByType(API.unwrapList(gastosList));
     } catch (err) {
       UI.toast(err.message || 'Error al cargar el dashboard.', 'error');
       setCardLoading(false);

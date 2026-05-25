@@ -41,11 +41,12 @@
           <span class="card-metric-sub" id="card-month-sub">Cargando...</span>
         </div>
       </div>
-      <div class="card card-accent accent-amber card-loading" data-card="profit">
+      <!-- NUEVO (Sprint 5): Utilidad neta del mes -->
+      <div class="card card-accent accent-amber card-loading" data-card="net-profit">
         <div class="card-metric">
-          <span class="card-metric-label">Utilidad estimada del mes</span>
-          <span class="card-metric-value text-green" id="card-month-profit">—</span>
-          <span class="card-metric-sub">Ingresos − gastos del período</span>
+          <span class="card-metric-label">Utilidad neta del mes</span>
+          <span class="card-metric-value text-green" id="card-month-net-profit">—</span>
+          <span class="card-metric-sub">Ingresos − gastos</span>
         </div>
       </div>
       <div class="card card-accent accent-red card-loading" data-card="clients">
@@ -70,6 +71,34 @@
             <span>Cargando gráfica...</span>
           </div>
           <canvas id="sales-line-chart" height="120" style="display:none"></canvas>
+        </div>
+      </div>
+
+      <!-- Mini tabla: gastos recientes por tipo (Sprint 5) -->
+      <div class="card">
+        <div class="card-header-row">
+          <h2>Gastos recientes por tipo</h2>
+          <span class="badge badge-gray">ADMIN</span>
+        </div>
+        <div class="tbl-wrapper" id="recent-expenses-wrap">
+          <div class="section-loading" id="recent-expenses-loading">
+            <span class="spinner spinner-dark"></span>
+            <span>Cargando gastos...</span>
+          </div>
+          <table class="tbl" id="recent-expenses-table" style="display:none">
+            <thead>
+              <tr>
+                <th>Tipo</th>
+                <th class="text-right">Total</th>
+              </tr>
+            </thead>
+            <tbody id="recent-expenses-body"></tbody>
+          </table>
+          <div class="empty-state" id="recent-expenses-empty" style="display:none">
+            <div class="empty-icon">💰</div>
+            <h3>Sin gastos</h3>
+            <p>No hay datos disponibles.</p>
+          </div>
         </div>
       </div>
 

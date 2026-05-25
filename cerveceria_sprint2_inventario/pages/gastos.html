@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Gastos — Bodega Coco Bonita</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="../css/global.css"/>
+</head>
+<body>
+
+  <!-- Base para toasts + layout por role -->
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script>
+    // Auth guard: ADMIN
+    if (!Auth.isAuthenticated()) window.location.href = 'login.html';
+    if (!Auth.requireAuth(['ADMIN'])) { /* requireAuth ya redirige */ }
+
+    window.CBC_API_ORIGIN = window.CBC_API_ORIGIN || 'http://localhost:8082';
+    document.addEventListener('DOMContentLoaded', () => {
+      Layout.init({ allowedRoles: ['ADMIN'] });
+      // Defer: Gastos.init()
+    });
+  </script>
+
+  <div class="app-wrapper">
+    <main class="main-content page-fade">
+
+      <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <div>
+          <h1>Gestión de gastos</h1>
+          <p>Registrar y consultar egresos operativos por tipo y sucursal.</p>
+        </div>
+      </div>
+
+      <!-- ===== Formulario ===== -->
+      <div class="card" style="margin-bottom:18px">
+        <div class="card-header-row">
+          <h2>Registrar gasto</h2>
+          <span class="badge badge-blue">ADMIN</span>
+        </div>
+
+        <form id="gastos-form" novalidate autocomplete="off">
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label class="form-label" for="gasto-tipo">Tipo de gasto <span class="required">*</span></label>
+              <select class="form-control" id="gasto-tipo">
+                <option value="">Selecciona tipo</option>
+                <option value="PERSONAL">Personal</option>
+                <option value="MAINTENANCE">Mantenimiento</option>
+                <option value="RENT">Arriendo</option>
+                <option value="SERVICES">Servicios</option>
+                <option value="EMPLOYEE">Empleados</option>
+                <option value="OTHER">Otros</option>
+              </select>
+              <p class="form-error" id="gasto-tipo-error"><span>⚠</span> <span class="err-text"></span></p>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="gasto-monto">Monto (COP) <span class="required">*</span></label>
+              <input class="form-control" type="number" id="gasto-monto" min="0" step="100" placeholder="0"/>
+              <p class="form-error" id="gasto-monto-error"><span>⚠</span> <span class="err-text"></span></p>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="gasto-fecha">Fecha <span class="required">*</span></label>
+              <input class="form-control" type="date" id="gasto-fecha"/>
+              <p class="form-error" id="gasto-fecha-error"><span>⚠</span> <span class="err-text"></span></p>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="gasto-descripcion">Descripción</label>
+            <input class="form-control" type="text" id="gasto-descripcion" placeholder="Detalle del gasto (opcional)"/>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="gasto-sucursal">Sucursal <span class="required">*</span></label>
+            <select class="form-control" id="gasto-sucursal">
+              <option value="">Cargando sucursales...</option>
+            </select>
+            <p class="form-error" id="gasto-sucursal-error"><span>⚠</span> <span class="err-text"></span></p>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap">
+            <button type="reset" class="btn btn-secondary" id="btn-clear-gasto">Limpiar</button>
+            <button type="submit" class="btn btn-primary" id="btn-submit-gasto">
+              Registrar gasto
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- ===== Filtros + Tabla ===== -->
+      <div class="card">
+        <div class="card-header-row">
+          <h2>Listado de gastos</h2>
+          <span class="badge badge-gray" id="gastos-total">—</span>
+        </div>
+
+        <form id="gastos-filtros" class="filters-grid" style="margin-bottom:16px">
+          <div class="form-group mb-0">
+            <label class="form-label" for="filtro-tipo">Tipo</label>
+            <select class="form-control" id="filtro-tipo">
+              <option value="">Todos</option>
+              <option value="PERSONAL">Personal</option>
+              <option value="MAINTENANCE">Mantenimiento</option>
+              <option value="RENT">Arriendo</option>
+              <option value="SERVICES">Servicios</option>
+              <option value="EMPLOYEE">Empleados</option>
+              <option value="OTHER">Otros</option>
+            </select>
+          </div>
+
+          <div class="form-group mb-0">
+            <label class="form-label" for="filtro-desde">Fecha desde</label>
+            <input class="form-control" type="date" id="filtro-desde"/>
+          </div>
+
+          <div class="form-group mb-0">
+            <label class="form-label" for="filtro-hasta">Fecha hasta</label>
+            <input class="form-control" type="date" id="filtro-hasta"/>
+          </div>
+
+          <div class="form-group mb-0">
+            <label class="form-label" for="filtro-sucursal">Sucursal</label>
+            <select class="form-control" id="filtro-sucursal">
+              <option value="">Todas</option>
+            </select>
+          </div>
+
+          <div class="form-group mb-0" style="grid-column: 1 / -1">
+            <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap">
+              <button type="button" class="btn btn-secondary" id="btn-reset-filtros">Limpiar filtros</button>
+              <button type="submit" class="btn btn-primary" id="btn-apply-filtros">Aplicar filtros</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="section-loading" id="gastos-loading">
+          <span class="spinner spinner-dark"></span>
+          <span>Cargando gastos...</span>
+        </div>
+
+        <div class="tbl-wrapper" id="gastos-table-wrap" style="display:none">
+          <table class="tbl" id="gastos-table">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Tipo</th>
+                <th>Descripción</th>
+                <th class="text-right">Monto</th>
+                <th>Sucursal</th>
+              </tr>
+            </thead>
+            <tbody id="gastos-body"></tbody>
+          </table>
+        </div>
+
+        <div class="empty-state" id="gastos-empty" style="display:none">
+          <div class="empty-icon">💰</div>
+          <h3>No hay gastos</h3>
+          <p>No se encontraron registros con los filtros actuales.</p>
+        </div>
+
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../js/validaciones.js"></script>
+  <script src="../js/gastos.js"></script>
+  <script>
+    // Inicialización
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.Gastos?.init) Gastos.init();
+    });
+  </script>
+
+</body>
+</html>
+

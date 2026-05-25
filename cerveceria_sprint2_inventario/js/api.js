@@ -389,8 +389,21 @@ const API = (() => {
     },
 
     gastos: {
-      list:   () => Promise.reject(new Error('Gastos: API REST pendiente en el backend.')),
-      create: () => Promise.reject(new Error('Gastos: API REST pendiente en el backend.'))
+      create: (data) => post('/outgoings/register', {
+        type: data.type,
+        total: data.monto ?? data.amount,
+        date: data.fecha,
+        description: data.descripcion ?? data.description,
+        branchId: data.sucursal ?? data.branchId
+      }),
+      list: (params = {}) => get(`/outgoings${toQuery({
+        branchId: params.sucursal ?? params.branchId,
+        type: params.tipo ?? params.type,
+        from: params.from ?? params.fechaDesde,
+        to: params.to ?? params.fechaHasta
+      })}`),
+      // Sprint 5 helper (opc. si se quiere reutilizar en dashboard)
+      balance: (params = {}) => API.outgoings?.balance ? API.outgoings.balance(params) : Promise.reject(new Error('Balance no disponible'))
     },
 
     outgoings: {
