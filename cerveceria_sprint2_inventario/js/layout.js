@@ -1,9 +1,6 @@
 /* ============================================================
-   LAYOUT.JS — Cervecería Bodega Coco Bonita
-   Inyecta navbar + sidebar dinámicamente en cada página.
-   Uso: <script src="../js/layout.js"></script> antes del </body>
-   Requiere: auth.js cargado antes.
-   ============================================================ */
+    LAYOUT.JS — Cervecería Bodega Coco Bonita
+    ============================================================ */
 
 const Layout = (() => {
 
@@ -37,6 +34,289 @@ const Layout = (() => {
       ]
     }
   ];
+
+  /* ---- Actualizar la info del usuario en la barra superior ---- */
+  function renderNavbarUser() {
+    const user = Auth.getUser();
+    if (!user) return;
+    
+    const avatarEl = document.getElementById('navbar-avatar');
+    const nameEl = document.getElementById('navbar-user-name');
+    const roleEl = document.getElementById('navbar-user-role');
+    
+    if (avatarEl) {
+      const name = user.name || user.nombre || 'Usuario';
+      const initials = name
+        .split(' ')
+        .map(n => n[0])
+        .join('')
+        .toUpperCase()
+        .slice(0, 2);
+      avatarEl.textContent = initials || 'U';
+    }
+    
+    if (nameEl) nameEl.textContent = user.name || user.nombre || 'Usuario';
+    if (roleEl) roleEl.textContent = user.role === 'ADMIN' ? 'Administrador' : 'Empleado';
+  }
+
+  /* ---- Mostrar modal de perfil (solo lectura) ---- */
+  function showProfileModal() {
+    const user = Auth.getUser();
+    if (!user) return;
+    
+    // Crear modal dinámicamente
+    const modal = document.createElement('div');
+    modal.className = 'modal-overlay';
+    modal.id = 'modal-profile';
+    modal.innerHTML = `
+      <div class="modal" style="max-width:400px">
+        <div class="modal-header">
+          <h2 class="modal-title">Mi perfil</h2>
+          <button class="modal-close" onclick="this.closest('.modal-overlay').classList.remove('open')">✕</button>
+        </div>
+        <div class="modal-body">
+          <div style="text-align:center;margin-bottom:24px">
+            <div style="width:80px;height:80px;background:var(--navy);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto;color:white;font-size:32px;font-weight:600">
+              ${(user.name || 'U').split(' ').map(n => n[0]).join('').toUpperCase().slice(0,2)}
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nombre completo</label>
+            <input class="form-control" type="text" value="${escapeHtml(user.name || '')}" readonly disabled>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Correo electrónico</label>
+            <input class="form-control" type="email" value="${escapeHtml(user.email || '')}" readonly disabled>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Rol</label>
+            <input class="form-control" type="text" value="${user.role === 'ADMIN' ? 'Administrador' : 'Empleado'}" readonly disabled>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Sucursal</label>
+            <input class="form-control" type="text" value="${escapeHtml(user.branchName || user.sucursal || 'No asignada')}" readonly disabled>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').classList.remove('open')">Cerrar</button>
+        </div>
+      </div>
+    `;
+    
+    document.body.appendChild(modal);
+    setTimeout(() => modal.classList.add('open'), 10);
+    
+    // Cerrar y eliminar del DOM después
+    const closeModal = () => {
+      modal.classList.remove('open');
+      setTimeout(() => modal.remove(), 300);
+    };
+    
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+    modal.querySelector('.modal-close')?.addEventListener('click', closeModal);
+  }
+
+  /* ---- Mostrar modal de cambio de contraseña ---- */
+  function showChangePasswordModal() {
+    // Crear modal dinámicamente
+    const modal = document.createElement('div');
+    modal.className = 'modal-overlay';
+    modal.id = 'modal-change-password';
+    modal.innerHTML = `
+      <div class="modal" style="max-width:420px">
+        <div class="modal-header">
+          <h2 class="modal-title">Cambiar contraseña</h2>
+          <button class="modal-close">✕</button>
+        </div>
+        <div class="modal-body">
+          <form id="change-password-form" novalidate>
+            <div class="form-group">
+              <label class="form-label">Contraseña actual <span class="required">*</span></label>
+              <input class="form-control" type="password" id="current-password" placeholder="Ingresa tu contraseña actual"/>
+              <p class="form-error" id="current-password-error"><span>⚠</span> <span class="err-text"></span></p>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nueva contraseña <span class="required">*</span></label>
+              <input class="form-control" type="password" id="new-password" placeholder="Mínimo 8 caracteres"/>
+              <p class="form-error" id="new-password-error"><span>⚠</span> <span class="err-text"></span></p>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Confirmar nueva contraseña <span class="required">*</span></label>
+              <input class="form-control" type="password" id="confirm-password" placeholder="Repite la nueva contraseña"/>
+              <p class="form-error" id="confirm-password-error"><span>⚠</span> <span class="err-text"></span></p>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" id="cancel-change-password">Cancelar</button>
+          <button class="btn btn-primary" id="save-change-password">Actualizar contraseña</button>
+        </div>
+      </div>
+    `;
+    
+    document.body.appendChild(modal);
+    setTimeout(() => modal.classList.add('open'), 10);
+    
+    const closeModal = () => {
+      modal.classList.remove('open');
+      setTimeout(() => modal.remove(), 300);
+    };
+    
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+    modal.querySelector('.modal-close')?.addEventListener('click', closeModal);
+    document.getElementById('cancel-change-password')?.addEventListener('click', closeModal);
+    
+    // Guardar contraseña
+    document.getElementById('save-change-password')?.addEventListener('click', async () => {
+      const currentPassword = document.getElementById('current-password')?.value || '';
+      const newPassword = document.getElementById('new-password')?.value || '';
+      const confirmPassword = document.getElementById('confirm-password')?.value || '';
+      
+      // Limpiar errores
+      ['current-password', 'new-password', 'confirm-password'].forEach(id => {
+        const input = document.getElementById(id);
+        const error = document.getElementById(`${id}-error`);
+        if (error) error.style.display = 'none';
+        if (input) input.classList.remove('error');
+      });
+      
+      let hasError = false;
+      
+      if (!currentPassword) {
+        const error = document.getElementById('current-password-error');
+        if (error) { error.style.display = 'flex'; error.querySelector('.err-text').textContent = 'La contraseña actual es requerida'; }
+        hasError = true;
+      }
+      
+      if (!newPassword) {
+        const error = document.getElementById('new-password-error');
+        if (error) { error.style.display = 'flex'; error.querySelector('.err-text').textContent = 'La nueva contraseña es requerida'; }
+        hasError = true;
+      } else if (newPassword.length < 8) {
+        const error = document.getElementById('new-password-error');
+        if (error) { error.style.display = 'flex'; error.querySelector('.err-text').textContent = 'La contraseña debe tener al menos 8 caracteres'; }
+        hasError = true;
+      }
+      
+      if (newPassword !== confirmPassword) {
+        const error = document.getElementById('confirm-password-error');
+        if (error) { error.style.display = 'flex'; error.querySelector('.err-text').textContent = 'Las contraseñas no coinciden'; }
+        hasError = true;
+      }
+      
+      if (hasError) return;
+      
+      const btn = document.getElementById('save-change-password');
+      const originalText = btn.textContent;
+      btn.textContent = 'Guardando...';
+      btn.disabled = true;
+      
+      try {
+        await API.auth.changePassword({
+          currentPassword,
+          newPassword
+        });
+        
+        UI.toast('Contraseña actualizada correctamente', 'success');
+        closeModal();
+        
+      } catch (err) {
+        UI.toast(err.message || 'Error al cambiar la contraseña', 'error');
+        if (err.message?.toLowerCase().includes('actual')) {
+          const error = document.getElementById('current-password-error');
+          if (error) { error.style.display = 'flex'; error.querySelector('.err-text').textContent = err.message; }
+        }
+      } finally {
+        btn.textContent = originalText;
+        btn.disabled = false;
+      }
+    });
+  }
+
+  /* ---- Crear el menú desplegable del usuario ---- */
+  function createUserDropdown() {
+    const user = Auth.getUser();
+    if (!user) return;
+    
+    // Eliminar dropdown existente si hay
+    const existing = document.getElementById('user-dropdown');
+    if (existing) existing.remove();
+    
+    const dropdown = document.createElement('div');
+    dropdown.id = 'user-dropdown';
+    dropdown.className = 'user-dropdown';
+    dropdown.style.display = 'none';
+    dropdown.innerHTML = `
+      <div class="user-dropdown-header">
+        <div class="user-dropdown-avatar">${document.getElementById('navbar-avatar')?.textContent || 'U'}</div>
+        <div class="user-dropdown-info">
+          <div class="user-dropdown-name">${escapeHtml(user.name || 'Usuario')}</div>
+          <div class="user-dropdown-email">${escapeHtml(user.email || '')}</div>
+        </div>
+      </div>
+      <div class="user-dropdown-divider"></div>
+      <div class="user-dropdown-item" id="dropdown-profile">
+        <span class="user-dropdown-icon">👤</span>
+        <span>Mi perfil</span>
+      </div>
+      <div class="user-dropdown-item" id="dropdown-change-password">
+        <span class="user-dropdown-icon">🔒</span>
+        <span>Cambiar contraseña</span>
+      </div>
+      <div class="user-dropdown-divider"></div>
+      <div class="user-dropdown-item" id="dropdown-logout">
+        <span class="user-dropdown-icon">🚪</span>
+        <span>Cerrar sesión</span>
+      </div>
+    `;
+    
+    document.body.appendChild(dropdown);
+    
+    // Eventos del dropdown
+    document.getElementById('dropdown-profile')?.addEventListener('click', () => {
+      dropdown.style.display = 'none';
+      showProfileModal();
+    });
+    
+    document.getElementById('dropdown-change-password')?.addEventListener('click', () => {
+      dropdown.style.display = 'none';
+      showChangePasswordModal();
+    });
+    
+    document.getElementById('dropdown-logout')?.addEventListener('click', () => {
+      dropdown.style.display = 'none';
+      const logoutModal = document.getElementById('modal-logout');
+      if (logoutModal) logoutModal.classList.add('open');
+    });
+    
+    return dropdown;
+  }
+
+  /* ---- Inicializar el click del avatar ---- */
+  function initUserMenu() {
+    const userArea = document.getElementById('topbar-user-chip');
+    const dropdown = document.getElementById('user-dropdown');
+    
+    if (!userArea || !dropdown) return;
+    
+    // Toggle dropdown al hacer click
+    userArea.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isVisible = dropdown.style.display === 'block';
+      dropdown.style.display = isVisible ? 'none' : 'block';
+    });
+    
+    // Cerrar dropdown al hacer click fuera
+    document.addEventListener('click', (e) => {
+      if (!userArea.contains(e.target) && !dropdown.contains(e.target)) {
+        dropdown.style.display = 'none';
+      }
+    });
+  }
 
   /* ---- Inject topbar ---- */
   function injectTopbar() {
@@ -145,7 +425,7 @@ const Layout = (() => {
     modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
     document.getElementById('confirm-logout').addEventListener('click', async () => {
       const btn = document.getElementById('confirm-logout');
-      UI.setLoading(btn, true);
+      if (window.UI) UI.setLoading(btn, true);
       await Auth.logout();
     });
   }
@@ -158,7 +438,6 @@ const Layout = (() => {
 
     toggle.addEventListener('click', () => sidebar.classList.toggle('open'));
 
-    // Close on outside click
     document.addEventListener('click', e => {
       if (sidebar.classList.contains('open') &&
           !sidebar.contains(e.target) &&
@@ -179,31 +458,23 @@ const Layout = (() => {
   }
 
   /* ---- Main init ---- */
-  function init(options = {}) {
+  async function init(options = {}) {
     const { allowedRoles = null } = options;
 
-    // Auth guard
-    if (!Auth.isAuthenticated()) {
-      window.location.href = 'login.html';
-      return;
-    }
-
-    const role = Auth.getRole();
-
-    if (allowedRoles && !allowedRoles.includes(role)) {
-      UI.toast('No tienes permisos para acceder a este módulo.', 'error');
-      setTimeout(() => { window.location.href = role === 'ADMIN' ? 'dashboard.html' : 'ventas.html'; }, 1500);
-      return;
-    }
+    const user = await Auth.guardPage({ allowedRoles });
+    if (!user) return false;
 
     injectToastContainer();
     injectTopbar();
-    injectSidebar(role);
+    injectSidebar(user.role);
     injectLogoutModal();
     initMobileMenu();
 
-    // Render user info
-    UI.renderNavbarUser();
+    renderNavbarUser();
+    createUserDropdown();    // Crear el menú desplegable
+    initUserMenu();          // Activar el click del avatar
+    
+    return true;
   }
 
   /* ---- Update sidebar badge ---- */
@@ -216,6 +487,14 @@ const Layout = (() => {
     } else {
       el.style.display = 'none';
     }
+  }
+
+  /* ---- Helper escape HTML ---- */
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
   }
 
   return { init, setBadge };

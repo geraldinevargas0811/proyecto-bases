@@ -74,7 +74,7 @@ const Auth = (() => {
     });
   }
 
-  /* ---- Auth state ---- */
+  /* ---- Auth state (solo chequeo local rápido) ---- */
   function isAuthenticated() {
     const token = getToken();
     if (!token) return false;
@@ -90,6 +90,59 @@ const Auth = (() => {
     return user?.role || null;
   }
 
+  /* ---- Validar sesión contra backend (GET /auth/me) ---- */
+  async function validateSession() {
+    const token = getToken();
+    if (!token || isTokenExpired(token)) {
+      clearSession();
+      throw new Error('Sesión expirada o inexistente.');
+    }
+
+    const profile = await API.auth.me();
+    if (!profile) {
+      clearSession();
+      throw new Error('Sesión inválida. El servidor no reconoce el token.');
+    }
+
+    saveSession(token, userFromAuthPayload(profile));
+    return getUser();
+  }
+
+  /* ---- Proteger páginas: valida token en backend antes de renderizar ---- */
+  async function guardPage(options = {}) {
+    const {
+      allowedRoles = null,
+      redirectTo = 'login.html'
+    } = options;
+
+    try {
+      const user = await validateSession();
+      if (!user) {
+        window.location.href = redirectTo;
+        return null;
+      }
+
+      if (allowedRoles?.length && !allowedRoles.includes(user.role)) {
+        UI.toast('No tienes permisos para acceder a este módulo.', 'error');
+        setTimeout(() => redirectByRole(user.role), 1500);
+        return null;
+      }
+
+      return user;
+    } catch {
+      clearSession();
+      window.location.href = redirectTo;
+      return null;
+    }
+  }
+
+  async function initProtectedPage(initFn, options = {}) {
+    const user = await guardPage(options);
+    if (!user) return null;
+    if (typeof initFn === 'function') await initFn(user);
+    return user;
+  }
+
   /* ---- Redirigir según rol ---- */
   function redirectByRole(role) {
     const r = (role || '').toUpperCase();
@@ -102,7 +155,7 @@ const Auth = (() => {
     }
   }
 
-  /* ---- Proteger rutas ---- */
+  /* ---- Proteger rutas (sync — usar guardPage en páginas protegidas) ---- */
   function requireAuth(allowedRoles) {
     if (!isAuthenticated()) {
       window.location.href = 'login.html';
@@ -119,21 +172,22 @@ const Auth = (() => {
     return true;
   }
 
-  /* ---- API login (LoginResponse dentro de ApiResponse.data) ---- */
+  /* ---- API login — exige validación exitosa con /auth/me ---- */
   async function login(email, password) {
     const data = await API.auth.login({ email, password });
 
     const token = data?.token || data?.accessToken;
     if (!token) throw new Error('Respuesta del servidor inválida.');
 
-    const user = userFromAuthPayload(data);
-    saveSession(token, user);
+    saveSession(token, userFromAuthPayload(data));
 
-    try {
-      const profile = await API.auth.me();
-      if (profile) saveSession(token, userFromAuthPayload(profile));
-    } catch { /* usar datos del login */ }
+    const profile = await API.auth.me();
+    if (!profile) {
+      clearSession();
+      throw new Error('No se pudo validar la sesión con el servidor.');
+    }
 
+    saveSession(token, userFromAuthPayload(profile));
     return { token, user: getUser() };
   }
 
@@ -147,8 +201,8 @@ const Auth = (() => {
   }
 
   /* ---- API register (RF-SEG-01 — sin token, solo primer ADMIN) ---- */
-  async function register({ name, email, password }) {
-    await API.auth.register({ name, email, password });
+  async function register({ name, email, password, branchId }) {
+    await API.auth.register({ name, email, password, branchId });
   }
 
   async function recoverPassword(email) {
@@ -156,10 +210,7 @@ const Auth = (() => {
   }
 
   async function fetchMe() {
-    const profile = await API.auth.me();
-    const token   = getToken();
-    if (profile && token) saveSession(token, userFromAuthPayload(profile));
-    return getUser();
+    return validateSession();
   }
 
   /* ---- Headers autenticados ---- */
@@ -176,6 +227,9 @@ const Auth = (() => {
     logout,
     recoverPassword,
     fetchMe,
+    validateSession,
+    guardPage,
+    initProtectedPage,
     isAuthenticated,
     getToken,
     getUser,

@@ -1,250 +1,270 @@
 /* ============================================================
-   GASTOS.JS — Gestión de gastos (Sprint 5)
+   GASTOS.JS — Gestión de gastos
+   POST /api/v1/outgoings/register  ← OutgoingRequestDTO
+   GET  /api/v1/outgoings           ← Page<OutgoingResponseDTO>
    ============================================================ */
-
+ 
 const Gastos = (() => {
-
+ 
   const $ = (id) => document.getElementById(id);
-
+ 
   const TYPE_LABELS = {
-    PERSONAL: 'Personal',
+    PERSONAL:    'Personal',
     MAINTENANCE: 'Mantenimiento',
-    RENT: 'Arriendo',
-    SERVICES: 'Servicios',
-    EMPLOYEE: 'Empleados',
-    OTHER: 'Otros'
+    RENT:        'Arriendo',
+    SERVICES:    'Servicios',
+    EMPLOYEE:    'Empleados',
+    OTHER:       'Otros'
   };
-
+ 
+  /* ── Moneda ─────────────────────────────────────────────── */
   function formatMoney(n) {
     const v = Number(n);
     if (Number.isNaN(v)) return '—';
     return new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency: 'COP',
-      maximumFractionDigits: 0
+      style: 'currency', currency: 'COP', maximumFractionDigits: 0
     }).format(v);
   }
-
-  function normalizeFecha(isoOrDate) {
-    if (!isoOrDate) return '';
-    if (typeof isoOrDate === 'string' && isoOrDate.includes('T')) return isoOrDate.slice(0, 10);
-    return isoOrDate;
+ 
+  /* ── "2025-06-01T14:30:00" → "2025-06-01" ──────────────── */
+  function normalizeFecha(iso) {
+    if (!iso) return '—';
+    return String(iso).slice(0, 10);
   }
-
-  function getFilters() {
-    return {
-      tipo: $('filtro-tipo').value || undefined,
-      from: $('filtro-desde').value || undefined,
-      to: $('filtro-hasta').value || undefined,
-      sucursal: $('filtro-sucursal').value || undefined
-    };
+ 
+  /* ── "YYYY-MM-DDTHH:mm" (datetime-local) → "YYYY-MM-DDTHH:mm:ss" ── */
+  /* La BD usa DATE (no TIMESTAMP); mandar la hora viola el constraint.
+     Solo enviamos "YYYY-MM-DD". */
+  /* Convierte "YYYY-MM-DD" (input type=date) a ISO 8601 UTC
+     que el back deserializa como LocalDateTime sin problemas.
+     Ej: "2026-05-29" → "2026-05-29T05:00:00.000Z" (hora local → UTC) */
+  function dateToUTCIso(dateStr) {
+    if (!dateStr) return null;
+    // Construir con hora local medianoche para que toISOString() dé UTC correcto
+    const [y, m, d] = dateStr.split('-').map(Number);
+    return new Date(y, m - 1, d, 0, 0, 0).toISOString();
   }
-
-  function setLoading(loading) {
-    const loader = $('gastos-loading');
-    const wrap = $('gastos-table-wrap');
-    if (loader) loader.style.display = loading ? 'flex' : 'none';
-    if (wrap && loader) wrap.style.display = loading ? 'none' : (wrap.style.display === 'none' ? 'none' : '');
+ 
+  function toDateOnly(val) {
+    if (!val) return '';
+    return String(val).slice(0, 10);
   }
-
-  function resetTableState() {
-    $('gastos-total').textContent = '—';
+ 
+  /* ── Loading ────────────────────────────────────────────── */
+  function setLoading(on) {
+    $('gastos-loading').style.display    = on ? 'flex' : 'none';
+    $('gastos-table-wrap').style.display = on ? 'none' : ($('gastos-table-wrap').dataset.vis || 'none');
+  }
+ 
+  function resetTable() {
+    $('gastos-total').textContent        = '—';
+    $('gastos-sum').textContent          = 'Total: $0';
     $('gastos-table-wrap').style.display = 'none';
-    $('gastos-empty').style.display = 'none';
-    $('gastos-body').innerHTML = '';
+    $('gastos-empty').style.display      = 'none';
+    $('gastos-body').innerHTML           = '';
+    $('gastos-table-wrap').dataset.vis   = 'none';
   }
-
-  function renderTable(list) {
-    const total = Array.isArray(list) ? list.length : 0;
-    $('gastos-total').textContent = `${total} gasto(s)`;
-
-    if (!total) {
-      $('gastos-table-wrap').style.display = 'none';
-      $('gastos-empty').style.display = 'block';
-      return;
-    }
-
-    $('gastos-empty').style.display = 'none';
-    $('gastos-table-wrap').style.display = 'block';
-
-    $('gastos-body').innerHTML = list.map(g => {
-      const fecha = normalizeFecha(g.date || g.fecha || g.gastoFecha || g.createdAt || g.day || '');
-      const tipo = g.type || g.tipo || g.gastoType || '';
-      const suc = g.branchName || g.branch || g.sucursal || (g.branch && g.branch.name) || '';
-      const desc = g.description || g.descripcion || g.desc || '';
-      const monto = g.total ?? g.monto ?? g.amount ?? 0;
-
-      const tipoKey = (typeof tipo === 'string') ? tipo.toUpperCase() : tipo;
-      const tipoLabel = TYPE_LABELS[tipoKey] || (tipo || '—');
-
-      return `
-        <tr>
-          <td>${fecha || '—'}</td>
-          <td>${tipoLabel}</td>
-          <td>${desc || '—'}</td>
-          <td class="text-right">${formatMoney(monto)}</td>
-          <td>${suc || '—'}</td>
-        </tr>
-      `;
-    }).join('');
-  }
-
-  function toastError(msg) {
+ 
+  function toastErr(msg) {
     if (window.UI?.toast) UI.toast(msg, 'error');
     else alert(msg);
   }
-
-  async function loadSucursalOptions() {
-    const selCreate = $('gasto-sucursal');
-    const selFilter = $('filtro-sucursal');
-    if (!selCreate || !selFilter) return;
-
-    const user = Auth.getUser();
-    const userBranchId = user?.branchId;
-
-    let branches = [];
-    try {
-      const raw = await API.branches.list();
-      branches = API.unwrapList(raw);
-    } catch {
-      branches = [
-        { id: '1', name: 'Centro' },
-        { id: '2', name: 'Norte' },
-        { id: '3', name: 'Sur' }
-      ];
+ 
+  /* ── Render ─────────────────────────────────────────────── */
+  function renderTable(list) {
+    $('gastos-total').textContent = `${list.length} gasto(s)`;
+ 
+    const suma = list.reduce((acc, g) => acc + Number(g.total ?? 0), 0);
+    $('gastos-sum').textContent = `Total: ${formatMoney(suma)}`;
+ 
+    if (!list.length) {
+      $('gastos-empty').style.display      = 'block';
+      $('gastos-table-wrap').style.display = 'none';
+      return;
     }
-
-    selCreate.innerHTML = '<option value="">Selecciona sucursal</option>';
-    selFilter.innerHTML = '<option value="">Todas</option>';
-
-    branches.forEach(b => {
-      const id = b.id ?? b.idBranch;
-      const name = b.name || b.nombre || `Sucursal ${id}`;
-
-      const opt1 = document.createElement('option');
-      opt1.value = String(id);
-      opt1.textContent = name;
-      selCreate.appendChild(opt1);
-
-      const opt2 = document.createElement('option');
-      opt2.value = String(id);
-      opt2.textContent = name;
-      selFilter.appendChild(opt2);
-    });
-
-    if (userBranchId != null) {
-      const exists = Array.from(selCreate.options).some(o => o.value === String(userBranchId));
-      if (exists) selCreate.value = String(userBranchId);
-    }
+ 
+    $('gastos-empty').style.display      = 'none';
+    $('gastos-table-wrap').style.display = 'block';
+    $('gastos-table-wrap').dataset.vis   = 'block';
+ 
+    /* OutgoingResponseDTO: idOutgoing, idBranch, idUser, type, date, total, description */
+    $('gastos-body').innerHTML = list.map(g => `
+      <tr>
+        <td>${g.idOutgoing ?? '—'}</td>
+        <td>${normalizeFecha(g.date)}</td>
+        <td>${TYPE_LABELS[(g.type || '').toUpperCase()] || g.type || '—'}</td>
+        <td>${g.description || '—'}</td>
+        <td class="text-right">${formatMoney(g.total ?? 0)}</td>
+        <td>${g.idBranch ?? '—'}</td>
+        <td>${g.idUser ?? '—'}</td>
+      </tr>`).join('');
   }
-
-  async function loadGastos() {
-    resetTableState();
-    setLoading(true);
-
-    const filters = getFilters();
-
+ 
+  /* ── Sucursales ─────────────────────────────────────────── */
+  async function loadSucursales() {
+    const selForm   = $('gasto-idBranch');
+    const selFilter = $('filtro-idBranch');
+    if (!selForm || !selFilter) return;
+ 
     try {
-      const data = await API.gastos.list({
-        sucursal: filters.sucursal,
-        tipo: filters.tipo,
-        from: filters.from,
-        to: filters.to
+      /* branches.list() → GET /api/v1/branches
+         unwrapPayload ya desenvuelve ApiResponse → data (Page o array)
+         unwrapList saca el array de content si es Page                  */
+      const raw      = await API.branches.list({ size: 100 });
+      const branches = API.unwrapList(raw);
+ 
+      selForm.innerHTML   = '<option value="">Selecciona sucursal</option>';
+      selFilter.innerHTML = '<option value="">Todas</option>';
+ 
+      branches.forEach(b => {
+        const id   = b.idBranch ?? b.id;
+        const name = b.name || b.nombre || `Sucursal ${id}`;
+        selForm.add(new Option(name, id));
+        selFilter.add(new Option(name, id));
       });
-
-      const list = API.unwrapList(data);
-      renderTable(list);
-      setLoading(false);
+ 
+      /* Pre-seleccionar la sucursal del usuario logueado */
+      const branchId = Auth.getUser()?.branchId;
+      if (branchId) {
+        const opt = selForm.querySelector(`option[value="${branchId}"]`);
+        if (opt) selForm.value = String(branchId);
+      }
     } catch (err) {
-      console.warn('[Gastos] Error cargando gastos:', err);
-
-      // fallback UI mínimo (no mock persistente): para no romper el sprint.
-      const mock = [
-        { date: '2026-05-01', type: 'SERVICES', description: 'Internet y conectividad', total: 220000, branchName: 'Centro' },
-        { date: '2026-05-03', type: 'RENT', description: 'Arriendo local', total: 780000, branchName: 'Norte' },
-        { date: '2026-05-10', type: 'MAINTENANCE', description: 'Mantenimiento equipos', total: 310000, branchName: 'Sur' }
-      ];
-
-      renderTable(mock);
-      $('gastos-total').textContent = `${mock.length} gasto(s) (ejemplo)`;
-      setLoading(false);
-      toastError(err.message || 'Error al cargar gastos.');
+      toastErr(err.message || 'No se pudieron cargar las sucursales.');
     }
   }
-
-  function bindFormSubmit() {
+ 
+  /* ── Cargar gastos ──────────────────────────────────────── */
+  async function loadGastos() {
+    resetTable();
+    setLoading(true);
+ 
+    try {
+      /* GET /api/v1/outgoings?size=500&sort=idOutgoing,desc
+         Respuesta: ApiResponse<Page<OutgoingResponseDTO>>
+         request() ya llama a unwrapPayload → devuelve el Page
+         unwrapList saca Page.content                          */
+      const raw  = await API.get('/outgoings?size=500&sort=idOutgoing,desc');
+      let   list = API.unwrapList(raw);
+ 
+      /* Filtros client-side (el endpoint no acepta params de filtro) */
+      const tipo     = $('filtro-type').value;
+      const desde    = $('filtro-dateFrom').value;   // datetime-local "YYYY-MM-DDTHH:mm"
+      const hasta    = $('filtro-dateTo').value;
+      const sucursal = $('filtro-idBranch').value;
+ 
+      if (tipo)
+        list = list.filter(g => (g.type || '').toUpperCase() === tipo);
+      if (sucursal)
+        list = list.filter(g => String(g.idBranch) === String(sucursal));
+      if (desde)
+        list = list.filter(g => g.date && toDateOnly(g.date) >= desde);
+      if (hasta)
+        list = list.filter(g => g.date && toDateOnly(g.date) <= hasta);
+ 
+      renderTable(list);
+    } catch (err) {
+      console.warn('[Gastos] loadGastos:', err);
+      toastErr(err.message || 'Error al cargar gastos.');
+    } finally {
+      setLoading(false);
+    }
+  }
+ 
+  /* ── Formulario ─────────────────────────────────────────── */
+  function bindForm() {
     const form = $('gastos-form');
-    const btn = $('btn-submit-gasto');
-
+    const btn  = $('btn-submit-gasto');
+ 
+    /* Limpiar manual (el <button type="button"> no hace reset) */
+    $('btn-clear-gasto').addEventListener('click', () => form.reset());
+ 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-
-      const tipo = $('gasto-tipo');
-      const monto = $('gasto-monto');
-      const fecha = $('gasto-fecha');
-      const desc = $('gasto-descripcion');
-      const suc = $('gasto-sucursal');
-
+ 
+      const tipoEl  = $('gasto-tipo');
+      const totalEl = $('gasto-total');
+      const dateEl  = $('gasto-date');
+      const descEl  = $('gasto-description');
+      const sucEl   = $('gasto-idBranch');
+ 
       const isValid = Validaciones.validateForm([
-        { type: 'select', input: tipo, label: 'Tipo de gasto' },
-        { type: 'money', input: monto, label: 'Monto' },
-        { type: 'required', input: fecha, label: 'Fecha' },
-        { type: 'select', input: suc, label: 'Sucursal' }
+        { type: 'select',   input: tipoEl,  label: 'Tipo de gasto' },
+        { type: 'money',    input: totalEl, label: 'Monto' },
+        { type: 'required', input: dateEl,  label: 'Fecha' },
+        { type: 'select',   input: sucEl,   label: 'Sucursal' }
       ]);
-
-      if (!isValid) {
-        UI.toast('Revisa los campos del formulario.', 'warning');
+      if (!isValid) { UI.toast('Revisa los campos requeridos.', 'warning'); return; }
+ 
+      const user   = Auth.getUser();
+      const idUser = user?.id ?? user?.idUser ?? user?.userId;
+      if (!idUser) {
+        toastErr('No se pudo identificar tu usuario. Vuelve a iniciar sesión.');
         return;
       }
-
+ 
+      /* La BD tiene date DATE + chk_outgoing_date_not_future (date <= CURRENT_DATE).
+         Hay que mandar SOLO "YYYY-MM-DD", nunca con hora. */
+      const dateVal = dateEl.value; // "YYYY-MM-DD"
+      const today   = toDateOnly(new Date().toISOString());
+      if (dateVal > today) {
+        UI.toast('La fecha no puede ser futura.', 'warning');
+        return;
+      }
+ 
       const payload = {
-        type: tipo.value,
-        monto: Number(monto.value),
-        fecha: fecha.value,
-        descripcion: desc.value.trim() || undefined,
-        sucursal: suc.value
+        idBranch:    Number(sucEl.value),
+        idUser:      Number(idUser),
+        type:        tipoEl.value,
+        date:        dateToUTCIso(dateEl.value),
+        total:       Number(totalEl.value),
+        description: descEl.value.trim() || null
       };
-
+ 
       try {
         UI.setLoading(btn, true);
-        await API.gastos.create(payload);
+        await API.post('/outgoings/register', payload);
         UI.toast('Gasto registrado correctamente.', 'success');
         form.reset();
-        await loadSucursalOptions();
         await loadGastos();
       } catch (err) {
-        toastError(err.message || 'Error al registrar el gasto.');
+        toastErr(err.message || 'Error al registrar el gasto.');
       } finally {
         UI.setLoading(btn, false);
       }
     });
-
-    $('btn-reset-filtros').addEventListener('click', async () => {
-      $('filtro-tipo').value = '';
-      $('filtro-desde').value = '';
-      $('filtro-hasta').value = '';
-      $('filtro-sucursal').value = '';
-      await loadGastos();
+ 
+    /* Filtros */
+    $('btn-reset-filtros').addEventListener('click', () => {
+      $('filtro-type').value     = '';
+      $('filtro-dateFrom').value = '';
+      $('filtro-dateTo').value   = '';
+      $('filtro-idBranch').value = '';
+      loadGastos();
     });
-
-    $('gastos-filtros').addEventListener('submit', async (e) => {
+ 
+    $('gastos-filtros').addEventListener('submit', (e) => {
       e.preventDefault();
-      const { from, to } = getFilters();
-      if (from && to && from > to) {
-        UI.toast('La fecha desde no puede ser posterior a la fecha hasta.', 'warning');
+      const desde = $('filtro-dateFrom').value;
+      const hasta = $('filtro-dateTo').value;
+      if (desde && hasta && desde > hasta) {
+        UI.toast('La fecha "desde" no puede ser posterior a la fecha "hasta".', 'warning');
         return;
       }
-      await loadGastos();
+      loadGastos();
     });
   }
-
-  function init() {
-    bindFormSubmit();
-    resetTableState();
-    loadSucursalOptions().then(loadGastos);
+ 
+  /* ── Init ───────────────────────────────────────────────── */
+  async function init() {
+    bindForm();
+    resetTable();
+    setLoading(true);
+    await loadSucursales();
+    await loadGastos();
   }
-
+ 
   return { init, loadGastos };
-
+ 
 })();
-
+ 

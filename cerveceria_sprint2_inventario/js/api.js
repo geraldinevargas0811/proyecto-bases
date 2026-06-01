@@ -7,10 +7,17 @@
 const API = (() => {
 
   /* Si el front se sirve en otro origen (Live Server, etc.), definir en HTML:
-     <script>window.CBC_API_ORIGIN = 'http://localhost:8082';</script>
+     <script>window.CBC_API_ORIGIN = 'http://localhost:8080';</script>
      antes de cargar api.js. Requiere CORS habilitado en el backend. */
   const API_ORIGIN = window.CBC_API_ORIGIN ?? '';
   const BASE_URL   = `${API_ORIGIN}/api/v1`;
+
+  function buildHttpError(message, status, data = null) {
+    const err = new Error(message || 'Error en la solicitud.');
+    err.status = status;
+    err.payload = data;
+    return err;
+  }
 
   /* ---- Desenvuelve ApiResponse { success, message, data } del backend ---- */
   function unwrapPayload(body) {
@@ -66,38 +73,44 @@ const API = (() => {
         window.location.href = 'login.html';
         return;
       }
-      throw new Error(errorMessage(data, 'Credenciales incorrectas.'));
+      throw buildHttpError(errorMessage(data, 'Credenciales incorrectas.'), 401, data);
     }
 
     if (response.status === 403) {
       const data = await parseJson();
-      throw new Error(errorMessage(data, 'No tienes permisos para realizar esta acción.'));
+      throw buildHttpError(errorMessage(data, 'No tienes permisos para realizar esta acción.'), 403, data);
     }
 
     if (response.status === 404) {
       const data = await parseJson();
-      throw new Error(errorMessage(data, 'El recurso solicitado no fue encontrado.'));
+      throw buildHttpError(errorMessage(data, 'El recurso solicitado no fue encontrado.'), 404, data);
     }
 
     if (response.status >= 500) {
       const data = await parseJson();
-      throw new Error(errorMessage(data, 'Error interno del servidor. Intenta nuevamente.'));
+      throw buildHttpError(errorMessage(data, 'Error interno del servidor. Intenta nuevamente.'), response.status, data);
     }
 
     if (response.status === 400 || response.status === 409) {
       const data = await parseJson();
       if (unwrap) {
         try { unwrapPayload(data); }
-        catch (e) { throw e; }
+        catch (e) {
+          if (e instanceof Error) {
+            e.status = response.status;
+            e.payload = data;
+          }
+          throw e;
+        }
       }
-      throw new Error(errorMessage(data, 'Datos inválidos. Revisa el formulario.'));
+      throw buildHttpError(errorMessage(data, 'Datos inválidos. Revisa el formulario.'), response.status, data);
     }
 
     if (response.status === 204) return null;
 
     if (!response.ok) {
       const data = await parseJson();
-      throw new Error(errorMessage(data, 'Error en la solicitud.'));
+      throw buildHttpError(errorMessage(data, 'Error en la solicitud.'), response.status, data);
     }
 
     const raw = await parseJson();
@@ -120,13 +133,10 @@ const API = (() => {
     return s ? `?${s}` : '';
   }
 
-  /* ---- Mock helpers (reportes / endpoints pendientes en backend) ---- */
+  /* ---- Mock helpers: solo si CBC_API_USE_MOCK === true (desactivado por defecto) ---- */
   function fetchWithMock(realFn, mockFn) {
     return realFn().catch(err => {
-      const msg = (err?.message || '').toLowerCase();
-      const notReady = msg.includes('404') || msg.includes('no fue encontrado')
-        || msg.includes('sin conexión') || msg.includes('pendiente');
-      if (notReady || window.CBC_API_USE_MOCK) {
+      if (window.CBC_API_USE_MOCK === true) {
         console.warn('[API] Usando datos mock:', err?.message || err);
         return mockFn();
       }
@@ -268,7 +278,12 @@ const API = (() => {
     toQuery,
 
     auth: {
-      register:       (data)  => post('/auth/register', data, { auth: false }),
+      register:       (data)  => post('/auth/register', {
+        name:     data.name,
+        email:    data.email,
+        password: data.password,
+        branchId: data.branchId ?? data.idBranch ?? null
+      }, { auth: false }),
       login:          (creds) => post('/auth/login', creds, { auth: false }),
       logout:         ()      => post('/auth/logout'),
       forgotPassword: (data)  => post('/auth/forgot-password', data, { auth: false }),
@@ -276,11 +291,13 @@ const API = (() => {
       changePassword: (data)  => put('/auth/change-password', data),
       me:             ()      => get('/auth/me'),
       auditLogs:      (params = {}) => get(`/audit${toQuery(params)}`)
+      
     },
 
     branches: {
-      list:   (params = {}) => get(`/branches${toQuery(params)}`),
-      get:    (id)           => get(`/branches/${id}`),
+      list:   (params = {}, options = {}) => get(`/branches${toQuery(params)}`, options),
+      listForRegister: (params = {}) => get(`/branches${toQuery({ size: 100, ...params })}`, { auth: false }),
+      get:    (id, options = {}) => get(`/branches/${id}`, options),
       create: (data)         => post('/branches', data),
       update: (id, data)     => put(`/branches/${id}`, data),
       remove: (id)           => del(`/branches/${id}`)
@@ -305,12 +322,12 @@ const API = (() => {
       },
       getByProduct: (idProduct) => get(`/inventory/${idProduct}`),
       registerEntry: (data) => post('/inventory/entries', {
-        idProduct: data.idProduct ?? data.productId,
-        idBranch:  data.idBranch  ?? data.branchId,
-        quantity:  data.quantity,
-        reason:    data.reason || 'PURCHASE',
-        notes:     data.notes ?? null
-      }),
+    idProduct: data.idProduct ?? data.productId,
+    idBranch:  data.idBranch  ?? data.branchId,
+    quantity:  data.quantity,
+    reason:    data.reason || 'PURCHASE',
+    type:      data.type || 'IN',
+}),
       movements: (params = {}) => get(`/inventory/movements${toQuery({
         idProduct: params.idProduct,
         idBranch:  params.idBranch ?? params.branchId,
@@ -364,17 +381,16 @@ const API = (() => {
     },
 
     clients: {
-      list:   (params = {}) => get(`/clients${toQuery(params)}`),
-      get:    (id)           => get(`/clients/${id}`),
-      create: (data)         => post('/clients', data),
-      update: (id, data)     => put(`/clients/${id}`, data),
-      statement: (id)        => get(`/clients/${id}/account-statement`),
-      registerInstallment: (id, data) => post(`/clients/${id}/installments`, data),
-      balances: () => fetchWithMock(
-        () => get('/clients/balances'),
-        () => ReportMocks.clientBalances()
-      )
-    },
+  list:   (params = {}) => get(`/clients${toQuery(params)}`),
+  get:    (id)           => get(`/clients/${id}`),
+  create: (data)         => post('/clients', data),
+  update: (id, data)     => put(`/clients/${id}`, data),
+  remove: (id)           => del(`/clients/${id}`),
+  getAccountStatus: (id) => get(`/clients/${id}/accountStatus`),
+  statement: (id)        => get(`/clients/${id}/account-statement`),
+  balances: ()           => get('/clients/balances'),
+  registerInstallment: (id, data) => post(`/clients/${id}/installments`, data)
+  },
 
     ventas: {
       list:   (params) => get(`/sales${toQuery(params)}`),
@@ -389,92 +405,58 @@ const API = (() => {
     },
 
     gastos: {
-      create: (data) => post('/outgoings/register', {
-        type: data.type,
-        total: data.monto ?? data.amount,
-        date: data.fecha,
-        description: data.descripcion ?? data.description,
-        branchId: data.sucursal ?? data.branchId
-      }),
-      list: (params = {}) => get(`/outgoings${toQuery({
-        branchId: params.sucursal ?? params.branchId,
-        type: params.tipo ?? params.type,
-        from: params.from ?? params.fechaDesde,
-        to: params.to ?? params.fechaHasta
-      })}`),
-      // Sprint 5 helper (opc. si se quiere reutilizar en dashboard)
-      balance: (params = {}) => API.outgoings?.balance ? API.outgoings.balance(params) : Promise.reject(new Error('Balance no disponible'))
+      /* OutgoingRequestDTO exacto — los campos los construye gastos.js */
+      create: (data) => post('/outgoings/register', data),
+      /* El endpoint solo acepta Pageable; los filtros se aplican en cliente */
+      list: (params = {}) => get(`/outgoings${toQuery(params)}`),
+      balance: (params = {}) => get(`/outgoings/balance${toQuery({
+        inicio:   params.inicio ?? params.from,
+        fin:      params.fin    ?? params.to,
+        idBranch: params.idBranch ?? params.branchId
+      })}`)
     },
 
     outgoings: {
-      balance: (params = {}) => fetchWithMock(
-        () => get(`/outgoings/balance${toQuery({
-          from: params.from,
-          to: params.to,
-          branchId: params.branchId
-        })}`),
-        () => ReportMocks.outgoingsBalance(params)
-      )
+      balance: (params = {}) => get(`/outgoings/balance${toQuery({
+        from: params.from,
+        to: params.to,
+        branchId: params.branchId
+      })}`)
     },
 
     reports: {
       summary(params = {}) {
         const { period = 'month', from, to, branchId } = params;
-        return fetchWithMock(
-          () => get(`/reports/summary${toQuery({ period, from, to, branchId })}`),
-          () => ReportMocks.summary(params)
-        );
+        return get(`/reports/summary${toQuery({ period, from, to, branchId })}`);
       },
 
       sales(params = {}) {
         const { from, to, branchId, page = 0, size = 10 } = params;
-        return fetchWithMock(
-          () => get(`/reports/sales${toQuery({ from, to, branchId, page, size })}`),
-          () => ReportMocks.salesReport(params)
-        );
+        return get(`/reports/sales${toQuery({ from, to, branchId, page, size })}`);
       },
 
       topProducts(params = {}) {
         const { from, to, branchId, limit = 5 } = params;
-        return fetchWithMock(
-          async () => {
-            const data = await get(`/sales${toQuery({ from, to, branchId, page: 0, size: 200 })}`);
-            return aggregateTopProducts(unwrapList(data), limit);
-          },
-          () => ReportMocks.topProducts(limit)
-        );
+        return get(`/sales${toQuery({ from, to, branchId, page: 0, size: 200 })}`)
+          .then(data => aggregateTopProducts(unwrapList(data), limit));
       },
 
       salesByDay(params = {}) {
-        const { days = 7, branchId } = params;
-        return fetchWithMock(
-          async () => {
-            const data = await get(`/reports/summary${toQuery({ period: 'week', branchId })}`);
-            return data.salesByDay || data.dailySales || mockSalesByDay(days);
-          },
-          () => mockSalesByDay(days)
-        );
+        const { branchId } = params;
+        return get(`/reports/summary${toQuery({ period: 'week', branchId })}`)
+          .then(data => data.salesByDay || data.dailySales || []);
       },
 
       stockAlerts(branchId) {
         const id = branchId ?? undefined;
-        return fetchWithMock(
-          () => get(`/inventory/products/alerts${toQuery({ branchId: id })}`)
-            .catch(() => get(`/products/alerts${toQuery({ idBranch: id, branchId: id })}`)),
-          () => ReportMocks.stockAlerts()
-        );
+        return get(`/inventory/products/alerts${toQuery({ branchId: id })}`)
+          .catch(() => get(`/products/alerts${toQuery({ idBranch: id, branchId: id })}`));
       }
     },
 
     reportes: {
-      ventas: (params) => fetchWithMock(
-        () => get(`/reports/sales${toQuery(params)}`),
-        () => ReportMocks.salesReport(params)
-      ),
-      resumen: (params) => fetchWithMock(
-        () => get(`/reports/summary${toQuery(params)}`),
-        () => ReportMocks.summary(params)
-      )
+      ventas:   (params) => get(`/reports/sales${toQuery(params)}`),
+      resumen:  (params) => get(`/reports/summary${toQuery(params)}`)
     },
 
     /* Alias legacy usados en pantallas antiguas */

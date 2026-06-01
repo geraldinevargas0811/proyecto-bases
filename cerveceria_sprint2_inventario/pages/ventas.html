@@ -285,16 +285,21 @@
       <!-- ===== COLUMNA IZQUIERDA: carrito ===== -->
       <div>
 
-        <!-- Buscador -->
+        <!-- Catálogo de productos -->
         <div class="card fade-in d-1" style="margin-bottom:16px">
-          <p style="font-size:13px;font-weight:500;margin-bottom:10px">Agregar producto</p>
-          <div class="product-search-wrap">
-            <div class="input-wrapper">
-              <span class="input-icon">🔍</span>
-              <input class="form-control" id="product-search"
-                     placeholder="Buscar por nombre o código..." autocomplete="off"/>
-            </div>
-            <div class="product-suggestions" id="product-suggestions"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+            <p style="font-size:13px;font-weight:500">Productos disponibles</p>
+            <span class="badge badge-gray" id="catalog-count">0 productos</span>
+          </div>
+          <div class="input-wrapper" style="margin-bottom:12px">
+            <span class="input-icon">🔍</span>
+            <input class="form-control" id="product-search"
+                   placeholder="Buscar por nombre..." autocomplete="off"/>
+          </div>
+          <div id="catalog-list" style="max-height:280px;overflow-y:auto">
+            <p style="font-size:13px;color:var(--gray-text);text-align:center;padding:20px">
+              Selecciona una sucursal para ver los productos
+            </p>
           </div>
         </div>
 
@@ -404,6 +409,7 @@
 
       </div>
     </div>
+    <!-- ===== HISTORIAL DE VENTAS ===== --
 
   </main>
 </div>
@@ -444,23 +450,26 @@
 <script src="../js/api.js"></script>
 <script src="../js/auth.js"></script>
 <script src="../js/validaciones.js"></script>
+<script src="../js/layout.js"></script>
+
 <script src="../js/ventas.js"></script>
+<script src="../js/user-menu.js"></script>
 <script>
-if (!Auth.isAuthenticated()) window.location.href = 'login.html';
-UI.renderNavbarUser();
-
-/* ---- Logout ---- */
-document.getElementById('btn-logout').addEventListener('click', () => openModal('modal-logout'));
-document.getElementById('confirm-logout').addEventListener('click', () => Auth.logout());
-
 function openModal(id)  { document.getElementById(id).classList.add('open'); }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+window.closeModal = closeModal;
 document.querySelectorAll('.modal-overlay').forEach(m =>
   m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); })
 );
 
-window.closeModal = closeModal;
-document.addEventListener('DOMContentLoaded', () => Ventas.init());
+Auth.guardPage().then((user) => {
+  if (!user) return;
+  UI.renderNavbarUser();
+  if (window.UserMenu) UserMenu.renderUserDropdown();
+  document.getElementById('btn-logout').addEventListener('click', () => openModal('modal-logout'));
+  document.getElementById('confirm-logout').addEventListener('click', () => Auth.logout());
+  Ventas.init(); // ← directo
+});
 </script>
 </body>
 </html>

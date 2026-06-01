@@ -137,6 +137,13 @@
     }
     .auth-switch a:hover { color: var(--navy); text-decoration: underline; }
 
+    .form-hint {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--text-sub);
+      line-height: 1.5;
+    }
+
     @media (max-width: 900px) {
       .login-panel-left { display: none; }
       .login-panel-right { width: 100%; min-width: unset; }
@@ -161,6 +168,7 @@
     <p class="panel-desc">
       Crea la cuenta del administrador principal del sistema.
       Solo está disponible mientras no exista un administrador activo.
+      Debes tener al menos una sucursal creada en la BD (tabla <strong>branch</strong>).
     </p>
     <div class="panel-note">
       <strong>RF-SEG-01</strong> — El registro crea un usuario con rol <strong>ADMIN</strong>.
@@ -222,6 +230,41 @@
           />
         </div>
         <p class="form-error" id="email-error"><span>⚠</span></p>
+      </div>
+
+      <div class="form-group" id="branch-group">
+        <label class="form-label" for="branch-id">
+          Sucursal <span class="required">*</span>
+        </label>
+
+        <div id="branch-select-wrap">
+          <div class="input-wrapper">
+            <span class="input-icon">🏪</span>
+            <select class="form-control" id="branch-id" name="branchId">
+              <option value="">Cargando sucursales...</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="branch-manual-wrap" style="display:none">
+          <div class="input-wrapper">
+            <span class="input-icon">#</span>
+            <input
+              class="form-control"
+              type="number"
+              id="branch-id-manual"
+              name="branchIdManual"
+              min="1"
+              step="1"
+              placeholder="Ej. 1"
+              disabled
+            />
+          </div>
+        </div>
+
+        <p class="form-hint" id="branch-name-hint"></p>
+        <p class="form-error" id="branch-id-error"><span>⚠</span></p>
+        <p class="form-error" id="branch-id-manual-error"><span>⚠</span></p>
       </div>
 
       <div class="form-group">

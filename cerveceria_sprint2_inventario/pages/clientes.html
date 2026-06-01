@@ -55,7 +55,7 @@
     </div>
   </div>
   <div class="topbar-right">
-    <div class="topbar-user">
+    <div class="topbar-user" id="topbar-user-chip">
       <div class="topbar-avatar" id="navbar-avatar">??</div>
       <div class="topbar-user-info">
         <div class="topbar-user-name" id="navbar-user-name">Cargando...</div>
@@ -256,17 +256,21 @@
 <script>window.CBC_API_ORIGIN = window.CBC_API_ORIGIN || 'http://localhost:8082';</script>
 <script src="../js/api.js"></script>
 <script src="../js/auth.js"></script>
+<script src="../js/layout.js"></script>
+
 <script src="../js/validaciones.js"></script>
 <script src="../js/clientes.js"></script>
+<script src="../js/menu.js"></script>
 <script>
-  if (!Auth.isAuthenticated()) window.location.href = 'login.html';
-  if (Auth.getRole() !== 'ADMIN') {
-    UI.toast('Solo administradores acceden a clientes.', 'error');
-    setTimeout(() => window.location.href = 'ventas.html', 1200);
-  }
-  UI.renderNavbarUser();
-  document.getElementById('btn-logout').addEventListener('click', () => document.getElementById('modal-logout').classList.add('open'));
-  document.getElementById('confirm-logout').addEventListener('click', () => Auth.logout());
+  Auth.guardPage({ allowedRoles: ['ADMIN'] }).then((user) => {
+    if (!user) return;
+    UI.renderNavbarUser();
+    if (window.UserMenu) UserMenu.renderUserDropdown();
+    document.getElementById('btn-logout').addEventListener('click', () => document.getElementById('modal-logout').classList.add('open'));
+    document.getElementById('confirm-logout').addEventListener('click', () => Auth.logout());
+    Clientes.init();
+  });
 </script>
+
 </body>
 </html>

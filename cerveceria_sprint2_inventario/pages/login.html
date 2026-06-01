@@ -589,10 +589,16 @@
 <script src="../js/auth.js"></script>
 <script src="../js/validaciones.js"></script>
 <script>
-  /* ---- Redirect if already authenticated ---- */
-  if (Auth.isAuthenticated()) {
-    Auth.redirectByRole(Auth.getRole());
-  }
+  /* ---- Redirect if already authenticated (validar con backend) ---- */
+  (async () => {
+    if (!Auth.isAuthenticated()) return;
+    try {
+      const user = await Auth.validateSession();
+      if (user) Auth.redirectByRole(user.role);
+    } catch {
+      Auth.clearSession();
+    }
+  })();
 
   /* ---- DOM refs ---- */
   const form        = document.getElementById('login-form');

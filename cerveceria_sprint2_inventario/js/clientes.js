@@ -1,5 +1,6 @@
 /* ============================================================
    CLIENTES.JS — Clientes, créditos y estado de cuenta (Sprint 3)
+   CORREGIDO para backend con DTOs específicos
    ============================================================ */
 
 const Clientes = (() => {
@@ -55,13 +56,20 @@ const Clientes = (() => {
     const tbody = $('clients-tbody');
     if (tbody) showSkeleton(tbody);
     try {
-      const data = await API.clients.list({
-        search: search || undefined,
-        withBalance: true,
-        size: 200
-      });
-      allClients = API.unwrapList(data).map(normalizeClient);
-      renderTable(filterWithBalance(allClients));
+      const data = await API.clients.list();
+      const clientList = data.data || data;
+      allClients = (Array.isArray(clientList) ? clientList : []).map(normalizeClient);
+      
+      let filtered = filterWithBalance(allClients);
+      if (search) {
+        const searchLower = search.toLowerCase();
+        filtered = filtered.filter(c => 
+          c.name.toLowerCase().includes(searchLower) ||
+          (c.telephone && c.telephone.includes(search)) ||
+          (c.email && c.email.toLowerCase().includes(searchLower))
+        );
+      }
+      renderTable(filtered);
       updateMetrics(allClients);
     } catch (err) {
       UI.toast(err.message, 'error');
@@ -127,10 +135,14 @@ const Clientes = (() => {
   }
 
   function attachListeners() {
-    const debounced = debounce(() => loadClients($('search-clients')?.value?.trim()), 300);
+    const debounced = debounce(() => {
+      const searchTerm = $('search-clients')?.value?.trim();
+      loadClients(searchTerm);
+    }, 300);
     $('search-clients')?.addEventListener('input', debounced);
     $('filter-debt')?.addEventListener('change', () => {
-      renderTable(filterWithBalance(allClients));
+      const searchTerm = $('search-clients')?.value?.trim();
+      loadClients(searchTerm);
     });
     $('btn-new-client')?.addEventListener('click', openCreateModal);
     $('btn-save-client')?.addEventListener('click', saveClient);
@@ -166,7 +178,8 @@ const Clientes = (() => {
     const payload = {
       name:      $('form-client-name').value.trim(),
       telephone: $('form-client-phone').value.trim() || null,
-      email:     $('form-client-email').value.trim() || null
+      email:     $('form-client-email').value.trim() || null,
+      isActive:  true
     };
 
     UI.setLoading(btn, true);
@@ -183,61 +196,80 @@ const Clientes = (() => {
   }
 
   async function openStatement(id) {
-    selectedId = id;
-    const client = allClients.find(c => c.id === id);
-    $('statement-panel').style.display = '';
-    $('statement-client-name').textContent = client?.name || 'Cliente';
-    $('statement-balance').textContent = fmt(client?.balance ?? 0);
-    $('statement-balance').style.color = (client?.balance ?? 0) > 0 ? 'var(--red)' : 'var(--green)';
+  selectedId = id;
+  const client = allClients.find(c => c.id === id);
+  if (!client) {
+    UI.toast('Cliente no encontrado', 'error');
+    return;
+  }
 
-    const tbody = $('statement-tbody');
-    if (tbody) tbody.innerHTML = `<tr><td colspan="4"><div class="skeleton-line"></div></td></tr>`;
+  // Mostrar el panel - CAMBIADO a 'block'
+  $('statement-panel').style.display = 'block';
+  $('statement-client-name').textContent = client.name;
+  
+  // Mostrar skeleton mientras carga
+  const tbody = $('statement-tbody');
+  if (tbody) tbody.innerHTML = `<tr><td colspan="4"><div class="skeleton-line"></div></td></tr>`;
 
-    try {
-      const data = await API.clients.statement(id);
-      const movements = API.unwrapList(data.movements ?? data.entries ?? data);
-      const balance = data.balance ?? data.client?.balance ?? client?.balance;
-      if (balance != null) {
-        $('statement-balance').textContent = fmt(balance);
+  try {
+    const currentBalance = await API.clients.getAccountStatus(id);
+    console.log('Saldo recibido:', currentBalance);
+    
+    $('statement-balance').textContent = fmt(currentBalance);
+    $('statement-balance').style.color = currentBalance > 0 ? 'var(--red)' : 'var(--green)';
+    
+    if (tbody) {
+      if (currentBalance > 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="4" style="text-align:center;color:var(--gray-text);padding:20px">
+              <strong>💰 Saldo pendiente: ${fmt(currentBalance)}</strong><br>
+              <span style="font-size:12px;">Registre un abono para reducir la deuda</span>
+            </td>
+          </tr>
+        `;
+      } else {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="4" style="text-align:center;color:var(--green);padding:20px">
+              ✅ Cliente al día - No tiene deuda pendiente
+            </td>
+          </tr>
+        `;
       }
-      renderStatement(movements);
-      $('btn-register-payment').disabled = (Number(balance ?? client?.balance) || 0) <= 0;
-    } catch (err) {
-      UI.toast(err.message, 'error');
-      renderStatement([]);
     }
-
-    $('statement-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }
-
-  function renderStatement(movements) {
-    const tbody = $('statement-tbody');
-    if (!tbody) return;
-    if (!movements.length) {
-      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--gray-text);padding:20px">Sin movimientos registrados.</td></tr>`;
-      return;
-    }
-    tbody.innerHTML = movements.map(m => {
-      const type = (m.type || m.movementType || '').toUpperCase();
-      const isPay = type.includes('INSTALL') || type.includes('PAY') || type.includes('ABONO');
-      const badge = isPay
-        ? '<span class="badge badge-green">Abono</span>'
-        : '<span class="badge badge-amber">Compra</span>';
-      return `
+    
+    const btnPayment = $('btn-register-payment');
+    if (btnPayment) btnPayment.disabled = false;
+    
+  } catch (err) {
+    console.error('Error al cargar estado:', err);
+    UI.toast('Error al cargar estado de cuenta: ' + (err.message || 'Error desconocido'), 'error');
+    if (tbody) {
+      tbody.innerHTML = `
         <tr>
-          <td>${fmtDate(m.date ?? m.paymentDate ?? m.saleDate)}</td>
-          <td>${badge}</td>
-          <td class="text-right mono">${fmt(m.amount ?? m.total)}</td>
-          <td class="text-right mono">${fmt(m.balanceAfter ?? m.resultingBalance ?? '—')}</td>
-        </tr>`;
-    }).join('');
+          <td colspan="4" style="text-align:center;color:var(--red);padding:20px">
+            ❌ Error al cargar el estado de cuenta<br>
+            <span style="font-size:12px;">${err.message || 'Intente nuevamente'}</span>
+          </td>
+        </tr>
+      `;
+    }
   }
 
-  function openPaymentModal() {
+  $('statement-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+  async function openPaymentModal() {
     if (!selectedId) return;
     const client = allClients.find(c => c.id === selectedId);
-    $('payment-client-name').textContent = client?.name || '';
-    $('payment-balance').textContent = fmt(client?.balance ?? 0);
+    if (!client) {
+      UI.toast('Cliente no encontrado', 'error');
+      return;
+    }
+    
+    $('payment-client-name').textContent = client.name;
+    $('payment-balance').textContent = fmt(client.balance);
     $('form-payment-amount').value = '';
     $('form-payment-notes').value = '';
     clearAllErrors('payment-form');
@@ -246,30 +278,56 @@ const Clientes = (() => {
   }
 
   async function savePayment() {
+    if (!selectedId) {
+      UI.toast('Error: No hay cliente seleccionado', 'error');
+      return;
+    }
+    
     const amountEl = $('form-payment-amount');
-    if (!Validaciones.validateForm([
-      { type: 'money', input: amountEl, label: 'El monto' }
-    ])) return;
-
     const amount = parseFloat(amountEl.value);
+    
+    if (!amountEl.value || isNaN(amount)) {
+      UI.toast('Ingrese un monto válido', 'error');
+      return;
+    }
+    
     if (amount <= 0) {
       UI.toast('El monto debe ser mayor a cero.', 'error');
+      return;
+    }
+
+    const client = allClients.find(c => c.id === selectedId);
+    if (amount > client.balance) {
+      UI.toast(`El abono no puede superar el saldo pendiente (${fmt(client.balance)})`, 'error');
       return;
     }
 
     const btn = $('btn-save-payment');
     UI.setLoading(btn, true);
     try {
-      await API.clients.registerInstallment(selectedId, {
-        amount,
+      const currentUser = Auth.getCurrentUser();
+      if (!currentUser || !currentUser.id) {
+        throw new Error('Usuario no autenticado');
+      }
+      
+      const payload = {
+        idClient: selectedId,
+        idUser: currentUser.id,
+        amount: amount,
+        paymentDate: new Date().toISOString(),
         notes: $('form-payment-notes')?.value?.trim() || null
-      });
+      };
+      
+      await API.clients.registerInstallment(selectedId, payload);
       UI.toast('Abono registrado correctamente.', 'success');
       $('modal-payment').classList.remove('open');
+      
       await loadClients($('search-clients')?.value?.trim());
       await openStatement(selectedId);
+      
     } catch (err) {
-      UI.toast(err.message, 'error');
+      console.error('Error al registrar abono:', err);
+      UI.toast(err.message || 'Error al registrar el abono', 'error');
     } finally {
       UI.setLoading(btn, false);
     }
@@ -299,5 +357,3 @@ const Clientes = (() => {
   };
 
 })();
-
-document.addEventListener('DOMContentLoaded', () => Clientes.init());
